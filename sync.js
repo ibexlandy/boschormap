@@ -17,7 +17,12 @@ function tokSave(tok,exp){try{tok?sessionStorage.setItem("bm_gtok",JSON.stringif
 function gdRestore(){ls("gtok",null);let t=null;try{t=JSON.parse(sessionStorage.getItem("bm_gtok")||"null");}catch(e){}if(t&&Date.now()<t.exp-60000){gdToken=t.tok;gdExp=t.exp;}}
 function gdFromRedirect(){if(!/access_token=|error=/.test(location.hash))return false;const q=new URLSearchParams(location.hash.slice(1));history.replaceState(null,"",location.pathname+location.search);
   const want=ls("gstate");ls("gstate",null);if(!want||q.get("state")!==want){toast("Google-Anmeldung abgelehnt (nicht von diesem Gerät gestartet)",6000);return false;}
-  if(q.get("error")){toast("Google-Anmeldung abgebrochen: "+q.get("error"),6000);return false;}
+  if(q.get("error")){const er=q.get("error");
+    /* stille Anmeldung (ohne Rückfrage) ging nicht – Google will eine Bestätigung: einmal automatisch mit Kontoauswahl wiederholen */
+    if(/interaction_required|login_required|consent_required|account_selection_required/.test(er)&&!ls("gretry")){ls("gretry","1");toast("Google möchte die Anmeldung bestätigen …",4000);
+      try{sessionStorage.setItem("bm_after_login","sync");}catch(e){}setTimeout(()=>{location.href=gdUrl(gdState(),"select_account");},400);return false;}
+    ls("gretry",null);toast(/access_denied/.test(er)?"Google-Anmeldung abgebrochen":"Google-Anmeldung nicht möglich: "+er,6000);return false;}
+  ls("gretry",null);
   gdToken=q.get("access_token");gdExp=Date.now()+(+q.get("expires_in")||3600)*1000;ls("gconn","1");tokSave(gdToken,gdExp);return true;}
 const gdOk=()=>gdToken&&Date.now()<gdExp-60000;
 function gdState(){const v=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");ls("gstate",v);return v;}

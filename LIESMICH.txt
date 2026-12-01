@@ -1,4 +1,4 @@
-BoschorMap – v5.1 (privates Projekt)
+BoschorMap – v6.0 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,9 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v6.0
+- Google-Abgleich: Meldung «Google-Anmeldung abgebrochen: interaction_required» behoben – verlangt Google eine Bestätigung, öffnet die App automatisch die Kontoauswahl (einmal) und gleicht danach ab.
 
 NEU IN v5.1
 - Karte verschieben deutlich flüssiger (bei vielen Touren etwa 3× mehr Bilder pro Sekunde): Linien werden beim Ziehen nur verschoben und danach neu gezeichnet; Symbole bewegen sich gemeinsam.
