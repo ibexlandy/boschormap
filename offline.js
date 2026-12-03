@@ -338,20 +338,27 @@ function nowHTML(sts,cache,loading){if(!sts)return `<div class="card"><h3><svg><
       <br><small class="${age>90?"st-err":"muted"}">gemessen ${fmtDT(v.t)}${age!=null?` (vor ${age<120?age+" min":fmtN(age/60,1)+" h"})`:""}</small>`:`<small class="muted">noch keine Werte gespeichert</small>`}</div></div>`;}).join("")}
    <p class="muted small">Quelle: MeteoSchweiz (SwissMetNet, 10-Minuten-Werte).</p></div>`;}
 /* ---------- Bulletin und Wetter zusammen holen ---------- */
-async function fetchConditions(){let ok=0;progress("Lawinenbulletin laden",0,0,"SLF");try{await fetchBulletin();ok++;}catch(e){toast("Bulletin: "+e.message,4000);}
-  try{await fetchWeather(s=>progress("Wetter laden",0,0,"MeteoSchweiz: "+s));ok++;}catch(e){toast("Wetter: "+e.message,4000);}
-  try{await fetchHourlyAll();}catch(e){toast("Tagesverlauf: "+e.message,4000);}
-  try{await fetchNowAll();}catch(e){toast("Messwerte: "+e.message,4000);}progressDone();if(ok===2)toast("Bulletin und Wetter gespeichert");ls("condT",Date.now());}
-async function condCenterPanel(){const s=await metaGet("slf",null),w=await metaGet("wx",null);const auto=ls("autocond")!=="0";
+/* auto: beim Öffnen – ohne Messwerte (die bleiben beim Knopf), Fehler nur kurz melden */
+let condBusy=false;
+async function fetchConditions(auto){if(condBusy)return;condBusy=true;let ok=0;const err=(w,e)=>{if(!auto)toast(w+": "+e.message,4000);};
+  try{progress("Lawinenbulletin laden",0,0,"SLF");try{await fetchBulletin();ok++;}catch(e){err("Bulletin",e);}
+  try{await fetchWeather(s=>progress("Wetter laden",0,0,"MeteoSchweiz: "+s));ok++;}catch(e){err("Wetter",e);}
+  try{await fetchHourlyAll();}catch(e){err("Tagesverlauf",e);}
+  if(!auto){try{progress("Messwerte laden",0,0,"SwissMetNet");await fetchNowAll();}catch(e){err("Messwerte",e);}}}
+  finally{progressDone();condBusy=false;}
+  if(ok===2){ls("condT",Date.now());toast(auto?"Bulletin, Wetter und Tagesverlauf aktualisiert":"Bulletin und Wetter gespeichert",auto?2200:2500);}
+  else if(auto&&ok<2)toast("Automatisches Aktualisieren unvollständig – später nochmals",3500);
+  if(typeof refreshPanel==="function"&&$("#ccGo"))refreshPanel();}
+async function condCenterPanel(){const s=await metaGet("slf",null),w=await metaGet("wx",null),hT=(await metaGet("wxh",null)||{}).t;const auto=ls("autocond")!=="0";
   return {title:"Lawinenbulletin & Wetter",icon:`<svg><use href="#i-snow"/></svg>`,html:`
-   <div class="card"><h3>Gespeicherter Stand</h3><div class="q"><span class="grow">Lawinenbulletin (SLF)</span><b>${s?fmtDT(s.t):"–"}</b></div><div class="q"><span class="grow">Wetterprognose (MeteoSchweiz)</span><b>${w?fmtDT(w.t):"–"}</b></div><div class="q"><span class="grow">Tagesverlauf 4 Tage</span><b>${ls("condT")?fmtDT(+ls("condT")):"–"}</b></div><div class="q"><span class="grow">Messwerte der Stationen</span><b>${ls("nowT")?fmtDT(+ls("nowT")):"–"}</b></div>
+   <div class="card"><h3>Gespeicherter Stand</h3><div class="q"><span class="grow">Lawinenbulletin (SLF)</span><b>${s?fmtDT(s.t):"–"}</b></div><div class="q"><span class="grow">Wetterprognose (MeteoSchweiz)</span><b>${w?fmtDT(w.t):"–"}</b></div><div class="q"><span class="grow">Tagesverlauf 4 Tage</span><b>${hT?fmtDT(hT):"–"}</b></div><div class="q"><span class="grow">Messwerte der Stationen<br><small class="muted">nur mit «Jetzt aktualisieren»</small></span><b>${ls("nowT")?fmtDT(+ls("nowT")):"–"}</b></div>
     <p class="muted small">Ganze Schweiz rund 3 MB, dazu für deine Orte, Touren und Zuhause der Tagesverlauf (4 Tage, stündlich) und die Messwerte der nächsten Stationen. Danach alles ohne Netz verfügbar.</p>
     <button class="btn pri full" id="ccGo"><svg><use href="#i-down"/></svg>Jetzt aktualisieren</button></div>
-   <label class="tg card"><span>Beim Öffnen automatisch aktualisieren<br><small class="muted">mit Netz, wenn der Stand älter als 6 Stunden ist</small></span><span class="sw2"><input type="checkbox" id="ccA"${auto?" checked":""}><i></i></span></label>
+   <label class="tg card"><span>Beim Öffnen automatisch aktualisieren<br><small class="muted">mit Netz, wenn der Stand älter als 6 Stunden ist: Bulletin, Prognose und Tagesverlauf</small></span><span class="sw2"><input type="checkbox" id="ccA"${auto?" checked":""}><i></i></span></label>
    <div class="btns"><button class="btn" id="ccHere"><svg><use href="#i-pin"/></svg>Für die Kartenmitte anzeigen</button></div>`,
    after(P){$("#ccGo",P).onclick=async()=>{if(!navigator.onLine)return toast("Kein Internet");await fetchConditions();refreshPanel();};
      $("#ccA",P).onchange=e=>ls("autocond",e.target.checked?"1":"0");$("#ccHere",P).onclick=()=>{const c=map.getCenter();openPanel(()=>conditionsPanel(c.lat,c.lon,null,"Kartenmitte"));};}};}
 
 async function bootOffline(){bootPlanEvents();try{const T=await tdb();const R=await getAll("regions",T);for(const r of R)if(r.state==="run"||r.state==="names"){r.state="paused";await put("regions",r,T);}
     if(R.some(r=>r.state==="paused"||r.state==="err"||r.state==="wait"))setTimeout(()=>toast("Ein Offline-Download ist angehalten – unter Mehr › Offline-Regionen fortsetzen",5000),2500);}catch(e){}
-  const t=+ls("condT")||0;if(ls("autocond")!=="0"&&navigator.onLine&&Date.now()-t>6*3600e3)setTimeout(()=>{fetchBulletin().catch(()=>{});fetchWeather().then(()=>ls("condT",Date.now())).catch(()=>{});},4000);}
+  const t=+ls("condT")||0;if(ls("autocond")!=="0"&&navigator.onLine&&Date.now()-t>6*3600e3)setTimeout(()=>{if(navigator.onLine)fetchConditions(true).catch(()=>{});},4000);}

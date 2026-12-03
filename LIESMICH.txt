@@ -1,4 +1,4 @@
-BoschorMap – v6.0 (privates Projekt)
+BoschorMap – v7.0 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,10 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v7.0
+- Beim Öffnen der App (mit Netz, Stand älter als 6 Stunden) wird jetzt auch der Tagesverlauf (4 Tage, stündlich) für alle Orte, Touren und Zuhause geladen und offline gespeichert – mit Fortschrittsanzeige. Die Messwerte der Stationen werden weiterhin nur mit «Jetzt aktualisieren» geholt.
+- «Gespeicherter Stand»: jede Zeile zeigt ihre eigene Zeit; der Tagesverlauf zeigt, wann er wirklich zuletzt geladen wurde.
 
 NEU IN v6.0
 - Google-Abgleich: Meldung «Google-Anmeldung abgebrochen: interaction_required» behoben – verlangt Google eine Bestätigung, öffnet die App automatisch die Kontoauswahl (einmal) und gleicht danach ab.
