@@ -83,6 +83,8 @@ function sunTimes(date,lat,lon){const [y,m,d]=date.split("-").map(Number);const 
   const noon=720-4*lon-eq;const base=Date.UTC(y,m-1,d);return {up:base+(noon-4*ha)*60000,down:base+(noon+4*ha)*60000};}
 /* Fenster «Tagesverlauf» */
 async function dayPanel(pid,date,lat,lon,name){let h=(await wxhGet()||{pts:{}}).pts[pid];
+  /* fehlt der Tag in den gespeicherten Werten (alter Lauf), mit Netz neu holen */
+  if(h&&!wxhDay(h,date)&&navigator.onLine)h=null;
   if(!h&&navigator.onLine){const meta=await getWxMeta();const p=meta&&meta.p.find(x=>x[0]===pid);if(p){progress("Tagesverlauf laden",0,0,"MeteoSchweiz");try{const c=await fetchHourly([p]);h=c.pts[pid];}catch(e){toast(e.message,4000);}finally{progressDone();}}}
   const rows=wxhDay(h,date);const dt=new Date(date+"T12:00");const tStand=(await wxhGet()||{}).t;const st=sunTimes(date,lat,lon);
   openPanel(()=>({title:`Verlauf ${WD[dt.getDay()]} ${dt.getDate()}.${dt.getMonth()+1}.`,icon:`<svg><use href="#i-clock"/></svg>`,html:!rows?`<div class="note">${navigator.onLine?"Für diesen Tag gibt es keine Stundenwerte (nur die nächsten 4 Tage).":"Noch keine Stundenwerte gespeichert – mit Netz «Bulletin & Wetter › Jetzt aktualisieren»."}</div>`:`

@@ -361,4 +361,4 @@ async function condCenterPanel(){const s=await metaGet("slf",null),w=await metaG
 
 async function bootOffline(){bootPlanEvents();try{const T=await tdb();const R=await getAll("regions",T);for(const r of R)if(r.state==="run"||r.state==="names"){r.state="paused";await put("regions",r,T);}
     if(R.some(r=>r.state==="paused"||r.state==="err"||r.state==="wait"))setTimeout(()=>toast("Ein Offline-Download ist angehalten – unter Mehr › Offline-Regionen fortsetzen",5000),2500);}catch(e){}
-  const t=+ls("condT")||0;if(ls("autocond")!=="0"&&navigator.onLine&&Date.now()-t>6*3600e3)setTimeout(()=>{if(navigator.onLine)fetchConditions(true).catch(()=>{});},4000);}
+  const hT=(await metaGet("wxh",null)||{}).t||0;const t=Math.min(+ls("condT")||0,hT);if(ls("autocond")!=="0"&&navigator.onLine&&Date.now()-t>6*3600e3)setTimeout(()=>{if(navigator.onLine)fetchConditions(true).catch(()=>{});},4000);}
