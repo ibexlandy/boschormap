@@ -52,7 +52,7 @@ const starVal=(root,key)=>{const w=$(`[data-stars="${key}"]`,root);return w?(+w.
 /* ---------- Symbole ---------- */
 const catSvg=c=>`<svg><use href="#c-${c}"/></svg>`;
 const catBg=k=>`linear-gradient(145deg,${k.c2||k.c} 0%,${k.c} 78%)`;
-function catIc(c,extra){const k=CATS[c]||CATS.ort;return `<span class="ic cat" style="background:${catBg(k)}">${catSvg(c)}</span>`;}
+function catIc(c,extra){const k=CATS[c]||CATS.ort;return `<span class="ic cat${k.ibex?" ib":""}" style="background:${catBg(k)}">${catSvg(c)}</span>`;}
 const artIc=a=>`<span class="ic" style="background:${(ARTS[a]||ARTS.wandern).c}"><svg><use href="#i-route"/></svg></span>`;
 const pointDone=p=>p.cat==="gipfel"&&(p.visits||[]).length>0;
 
@@ -140,7 +140,8 @@ const kindTxt=k=>String(k||"").replace(/ue/g,"ü").replace(/oe/g,"ö").replace(/
 /* Namen (swissNAMES3D) an einer Stelle der Karte: online bei swisstopo, offline aus den gespeicherten Regionen */
 /* Hütten in allen Landessprachen erkennen */
 const HUT_RE=/h(ü|ue)tte|biwak|cabane|capanna|unterkunft|rifugio|bivacco|refuge|chamanna|berghaus|berggasthaus/;
-function nameCat(kind,name){const k=(kind+" "+name).toLowerCase();return HUT_RE.test(k)?"huette":/gipfel|hügel|huegel|kuppe|horn\b|piz\b/.test(k)?"gipfel":/pass\b|passo|col\b/.test(kind.toLowerCase())?"pass":/\bsee\b|lej\b|lac\b|lago\b/.test(k)||/see$/i.test(kind)?"see":"ort";}
+const CAMP_RE=/camping|campeggio|campingplatz|zeltplatz/,STELL_RE=/stellplatz|wohnmobil|camper|aire de service|sosta camper/;
+function nameCat(kind,name){const k=(kind+" "+name).toLowerCase();return HUT_RE.test(k)?"huette":STELL_RE.test(k)?"stell":CAMP_RE.test(k)?"camp":/gipfel|hügel|huegel|kuppe|horn\b|piz\b/.test(k)?"gipfel":/pass\b|passo|col\b/.test(kind.toLowerCase())?"pass":/\bsee\b|lej\b|lac\b|lago\b/.test(k)||/see$/i.test(kind)?"see":"ort";}
 async function namesAt(lat,lon,x,y){const tolPx=28;const mpp=40075016*Math.cos(lat*RAD)/map.S;const rad=Math.max(25,tolPx*mpp);const out=[];
   if(navigator.onLine){try{const [E,N]=toLV95(lat,lon);const a=map.unproject(0,map.h),b=map.unproject(map.w,0);const [E0,N0]=toLV95(a.lat,a.lon),[E1,N1]=toLV95(b.lat,b.lon);
       const ext=[E0,N0,E1,N1].map(v=>Math.round(v)).join(",");
@@ -361,7 +362,7 @@ function searchPanel(){return {title:"Suchen",icon:`<svg><use href="#i-search"/>
     function bindRes(el){$$("[data-p]",el).forEach(b=>b.onclick=()=>showPoint(b.dataset.p));$$("[data-t]",el).forEach(b=>b.onclick=()=>showTour(b.dataset.t));
       $$("[data-ll]",el).forEach(b=>b.onclick=()=>{const [la,lo]=b.dataset.ll.split(",").map(Number);const fz=Math.max(map.z,14);setTemp(la,lo);
         const nm=b.dataset.nm.replace(/^(Alpiner Gipfel|Gipfel|Hauptgipfel|Huegel|Hügel|Pass|See|Huette|Hütte|Alpine Huette|Ort)\s+/,"").replace(/\s*\([A-Z]{2}\).*$/,"");
-        const kind=(b.dataset.nm+" "+b.dataset.kind).toLowerCase();const cat=HUT_RE.test(kind)?"huette":/gipfel|huegel|hügel|grat|horn/.test(kind)?"gipfel":/pass/.test(kind)?"pass":/see\b/.test(kind)?"see":"ort";
+        const kind=(b.dataset.nm+" "+b.dataset.kind).toLowerCase();const cat=HUT_RE.test(kind)?"huette":STELL_RE.test(kind)?"stell":CAMP_RE.test(kind)?"camp":/gipfel|huegel|hügel|grat|horn/.test(kind)?"gipfel":/pass/.test(kind)?"pass":/see\b/.test(kind)?"see":"ort";
         const sub=b.dataset.nm!==nm?b.dataset.nm:(b.dataset.kind||"");
         replacePanel(()=>({title:nm,half:true,html:`${sub?`<p class="muted small" style="margin:0 0 10px">${esc(sub)}</p>`:""}<div class="btn3"><button class="btn pri" id="srP"><svg><use href="#i-pin"/></svg>Speichern</button><button class="btn" id="srR"><svg><use href="#i-flag"/></svg>Planen</button><button class="btn" id="srW"><svg><use href="#i-sun"/></svg>Wetter</button></div>`,
           after(P2){requestAnimationFrame(()=>focusAt(la,lo,fz));$("#srP",P2).title=`Als ${CATS[cat].n} übernehmen`;$("#srP",P2).onclick=()=>{clearTemp();newPoint(la,lo,{name:nm,cat});};$("#srR",P2).onclick=()=>{clearTemp();closePanel();startPlan({end:[la,lo]});};

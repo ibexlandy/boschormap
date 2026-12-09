@@ -1,4 +1,4 @@
-BoschorMap – v7.1 (privates Projekt)
+BoschorMap – v8.0 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,10 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v8.0
+- Drei neue Kategorien wie in IbexMap, mit denselben Symbolen: «Freier Stellplatz», «Offizieller Stellplatz» und «Camping». Bewertung wie in IbexMap (z. B. Umgebung, Sanitär, Kosten/Nutzen, Restaurant). Die Suche erkennt Campingplätze und Wohnmobil-Stellplätze automatisch.
+- Wichtig: BoschorMap auf allen Geräten aktualisieren, bevor du solche Punkte erfasst – eine ältere Version würde sie beim Abgleich zu «Schöner Ort» machen.
 
 NEU IN v7.1
 - Tagesverlauf: Sind noch alte Stundenwerte gespeichert, in denen der gewählte Tag fehlt, lädt die App mit Netz sofort die aktuellen (statt «Für diesen Tag gibt es keine Stundenwerte»).

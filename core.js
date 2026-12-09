@@ -1,6 +1,6 @@
 /* BoschorMap – Grundlagen: Hilfsfunktionen, Speicher (IndexedDB), Koordinaten, Konstanten */
 "use strict";
-const APP_VERSION="7.1";
+const APP_VERSION="8.0";
 const LSP="bm_";            /* eigenes localStorage-Präfix – getrennt von IbexMap auf derselben Herkunft */
 const DBN="boschormap",TDBN="boschormap-tiles";
 
@@ -85,8 +85,10 @@ const layerUrl=(id,f)=>WMTS.replace("{L}",id).replace("{F}",f||"png");
 /* ---------- Kategorien und Tourarten ---------- */
 const CATS={
   gipfel:{n:"Gipfel",c:"#6b3f24",c2:"#c0784a"},huette:{n:"Hütte",c:"#a02c1c",c2:"#ef6a45"},pass:{n:"Pass",c:"#33507a",c2:"#6f98cf"},
-  see:{n:"See",c:"#0b5f99",c2:"#35b3ea"},ort:{n:"Schöner Ort",c:"#1f6b3a",c2:"#5cc07a"}};
-const CRIT={huette:[["schoen","Wie schön"],["gemuetlich","Wie gemütlich"]],ort:[["schoen","Wie schön"]],see:[["schoen","Wie schön"]],gipfel:[["schoen","Aussicht / wie schön"]],pass:[["schoen","Wie schön"]],start:[]};
+  see:{n:"See",c:"#0b5f99",c2:"#35b3ea"},ort:{n:"Schöner Ort",c:"#1f6b3a",c2:"#5cc07a"},
+  wild:{n:"Freier Stellplatz",c:"#2e7d32",c2:"#2e7d32",ibex:1},stell:{n:"Offizieller Stellplatz",c:"#3949ab",c2:"#3949ab",ibex:1},camp:{n:"Camping",c:"#1565c0",c2:"#1565c0",ibex:1}};
+const CRIT={huette:[["schoen","Wie schön"],["gemuetlich","Wie gemütlich"]],ort:[["schoen","Wie schön"]],see:[["schoen","Wie schön"]],gipfel:[["schoen","Aussicht / wie schön"]],pass:[["schoen","Wie schön"]],start:[],
+  wild:[["umgebung","Umgebung"],["wohl","Wohlfühlen"]],stell:[["umgebung","Umgebung"],["sanitaer","Sanitär"],["preis","Kosten/Nutzen"]],camp:[["sanitaer","Sanitär"],["platz","Stellplatz"],["preis","Kosten/Nutzen"],["resto","Restaurant"]]};
 const ARTS={
   skitour:{n:"Skitour",c:"#1565c0",prof:null,wprof:"hiking-mountain",ski:true,t:{vf:4,vu:400,vd:1500}},
   wandern:{n:"Wanderung",c:"#d32f2f",prof:"hiking-mountain",t:{vf:4.2,vu:400,vd:800}},
