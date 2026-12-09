@@ -1,4 +1,4 @@
-BoschorMap – v8.2 (privates Projekt)
+BoschorMap – v8.3 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,11 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v8.3
+- Datum überall mit zwei Stellen: 06.12.2026 statt 6.12.2026.
+- Stellplätze und Camping: Aufenthalte mit «Von» und «Bis» erfassen; wird «Von» gesetzt, springt «Bis» automatisch auf den Tag danach. Anzeige z. B. «20.12.2026 – 23.12.2026, 3 Nächte».
+- Camping-Symbol (Zelt) kleiner – jetzt gleich gross wie die anderen Symbole (Karte, Gruppen, Listen, Filter).
 
 NEU IN v8.2
 - Nahe Orte werden auf der Karte gruppiert (Kreis mit Zahl, wie in IbexMap): bis Zoom 8 alle zusammen, auf Zoom 9–10 pro Kategorie, ab Zoom 11 alle einzeln. Antippen zoomt hinein. Im Filter ausschaltbar.

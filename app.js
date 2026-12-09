@@ -52,7 +52,7 @@ const starVal=(root,key)=>{const w=$(`[data-stars="${key}"]`,root);return w?(+w.
 /* ---------- Symbole ---------- */
 const catSvg=c=>`<svg><use href="#c-${c}"/></svg>`;
 const catBg=k=>`linear-gradient(145deg,${k.c2||k.c} 0%,${k.c} 78%)`;
-function catIc(c,extra){const k=CATS[c]||CATS.ort;return `<span class="ic cat${k.ibex?" ib":""}" style="background:${catBg(k)}">${catSvg(c)}</span>`;}
+function catIc(c,extra){const k=CATS[c]||CATS.ort;return `<span class="ic cat k-${c}${k.ibex&&c!=="camp"?" ib":""}" style="background:${catBg(k)}">${catSvg(c)}</span>`;}
 const artIc=a=>`<span class="ic" style="background:${(ARTS[a]||ARTS.wandern).c}"><svg><use href="#i-route"/></svg></span>`;
 const pointDone=p=>p.cat==="gipfel"&&(p.visits||[]).length>0;
 
@@ -188,7 +188,7 @@ function clusterPoints(L,z){const n=256*2**z,mix=z<CLU_MIXZ,B=new Map(),items=[]
     out.push({c:it.c,list});}
   return out;}
 function cluHTML(g){const n=g.list.length;if(g.c==="*")return `<div class="clu mix"><b>${n}</b></div>`;const k=CATS[g.c]||CATS.ort;
-  return `<div class="clu" style="background:${catBg(k)}">${catSvg(g.c)}<b>${n}</b></div>`;}
+  return `<div class="clu k-${g.c}" style="background:${catBg(k)}">${catSvg(g.c)}<b>${n}</b></div>`;}
 function refreshMarkers(){drawHome();const v=viewPrefs();for(const m of markers.values())map.removeMarker(m);markers.clear();filterState();if(v.showPts===false)return;
   const L=visPoints(),z=Math.round(map.z);cluZ=z;
   const groups=cluOn()&&z<CLU_MAXZ?clusterPoints(L,z):L.map(p=>({c:p.cat,list:[p]}));
@@ -274,7 +274,7 @@ function showPoint(id,replace){rememberOpen("p",id);const p=S.points.find(x=>x.i
   const pp=map.project(p.lat,p.lon);if(pp.x<40||pp.y<40||pp.x>map.w-40-sheetPadR()||pp.y>map.h-sheetPad()-30){const z=Math.max(map.z,13);const S=256*Math.pow(2,z);map.flyTo(BMap.yLat(BMap.latY(p.lat)+sheetPad()/2/S),BMap.xLon(BMap.lonX(p.lon)+sheetPadR()/2/S),z);}}
 async function pointPanel(id){const p=S.points.find(x=>x.id===id);if(p)rememberOpen("p",id);if(!p)return {title:"Ort",html:`<div class="empty">Nicht gefunden</div>`};
   if(p.hoehe==null&&navigator.onLine){heightAt(p.lat,p.lon).then(h=>{if(h!=null){p.hoehe=h;p.hq="swisstopo";savePoint(p).then(refreshPanel);}});}
-  const k=CATS[p.cat]||CATS.ort;const vis=(p.visits||[]).slice().sort((a,b)=>String(b.d).localeCompare(String(a.d)));
+  const k=CATS[p.cat]||CATS.ort;const stay=STAY_CATS.includes(p.cat);const vis=(p.visits||[]).slice().sort((a,b)=>String(b.d).localeCompare(String(a.d)));
   const near=S.tours.filter(t=>!t.del&&t.bbox&&p.lat>t.bbox[0]-0.01&&p.lat<t.bbox[2]+0.01&&p.lon>t.bbox[1]-0.01&&p.lon<t.bbox[3]+0.01&&distLine(p.lat,p.lon,t.disp)<150).slice(0,8);
   const ph=p.photos||[];
   const wx=await weatherAt(p.lat,p.lon,p.hoehe).catch(()=>null);const wd=wx&&wx.days.find(d=>d.date===today());
@@ -285,8 +285,10 @@ async function pointPanel(id){const p=S.points.find(x=>x.id===id);if(p)rememberO
     ${(CRIT[p.cat]||[]).filter(([c])=>(p.rate||{})[c]).map(([c,n])=>`<div class="crit"><span class="muted">${n}</span>${starsHTML(p.rate[c],"",1)}</div>`).join("")}
     ${p.note?`<p style="white-space:pre-wrap;margin:8px 0 0">${esc(p.note)}</p>`:""}</div>
    ${ph.length?`<div class="card"><div class="thumbs" id="pThumbs">${ph.map((x,i)=>`<img data-i="${i}" alt="">`).join("")}</div></div>`:""}
-   <div class="card"><h3>Besuche</h3>${vis.length?vis.map(v=>`<div class="visit"><b style="min-width:84px"${v.d?"":' class="muted" title="Datum unbekannt"'}>${fmtVisit(v.d)}</b><span class="grow">${esc(v.note||"")}${v.tour?` <a href="#" data-tour="${v.tour}">Tour</a>`:""}</span><button class="ib" data-delv="${esc(v.d)}|${esc(v.note||"")}" aria-label="Besuch löschen" style="width:32px;height:32px"><svg style="width:16px;height:16px"><use href="#i-trash"/></svg></button></div>`).join(""):`<div class="muted">Noch keine Besuche eingetragen.</div>`}
-    <div class="row" style="margin-top:8px"><input type="date" class="inp" id="vD" value="${today()}" style="width:150px"><input class="inp grow" id="vN" placeholder="kurze Notiz" enterkeyhint="done"><button class="btn" id="vAdd"><svg><use href="#i-plus"/></svg>Besuch</button></div>${vis.some(v=>!v.d)?"":`<button class="lnk" id="vOld" style="margin-top:6px"><svg><use href="#i-clock"/></svg>Früher schon hier – Datum unbekannt</button>`}</div>
+   <div class="card"><h3>${stay?"Aufenthalte":"Besuche"}</h3>${vis.length?vis.map(v=>`<div class="visit"><b style="min-width:92px"${v.d?"":' class="muted" title="Datum unbekannt"'}>${fmtVisit(v.d)}${v.d2&&v.d2!==v.d?` – ${fmtDate(v.d2)}<small class="muted" style="display:block;font-weight:400">${nightsOf(v)===1?"1 Nacht":nightsOf(v)+" Nächte"}</small>`:""}</b><span class="grow">${esc(v.note||"")}${v.tour?` <a href="#" data-tour="${v.tour}">Tour</a>`:""}</span><button class="ib" data-delv="${esc(v.d)}|${esc(v.note||"")}" aria-label="Besuch löschen" style="width:32px;height:32px"><svg style="width:16px;height:16px"><use href="#i-trash"/></svg></button></div>`).join(""):`<div class="muted">Noch keine Besuche eingetragen.</div>`}
+    ${stay?`<div class="vft" style="margin-top:8px"><label><small class="muted">Von</small><input type="date" class="inp" id="vD" value="${today()}" style="width:100%"></label><label><small class="muted">Bis</small><input type="date" class="inp" id="vD2" value="${addDays(today(),1)}" style="width:100%"></label></div>
+    <div class="row" style="margin-top:6px"><input class="inp grow" id="vN" placeholder="kurze Notiz" enterkeyhint="done"><button class="btn" id="vAdd"><svg><use href="#i-plus"/></svg>Aufenthalt</button></div>`
+    :`<div class="row" style="margin-top:8px"><input type="date" class="inp" id="vD" value="${today()}" style="width:150px"><input class="inp grow" id="vN" placeholder="kurze Notiz" enterkeyhint="done"><button class="btn" id="vAdd"><svg><use href="#i-plus"/></svg>Besuch</button></div>`}${vis.some(v=>!v.d)?"":`<button class="lnk" id="vOld" style="margin-top:6px"><svg><use href="#i-clock"/></svg>Früher schon hier – Datum unbekannt</button>`}</div>
    ${near.length?`<div class="card"><h3>Touren hier</h3>${near.map(t=>`<button class="li" data-tour="${t.id}"><span class="sw" style="background:${ARTS[t.art].c}"></span><span class="t"><b>${esc(t.name)}</b><small>${t.status==="idee"?"Idee":fmtDate(t.date)} · ${fmtKm(t.dist)}</small></span></button>`).join("")}</div>`:""}
    <div class="btns"><button class="btn" id="pEd"><svg><use href="#i-edit"/></svg>Bearbeiten</button><button class="btn" id="pPh"><svg><use href="#i-cam"/></svg>Foto</button>
     <button class="btn" id="pPl"><svg><use href="#i-flag"/></svg>Tour planen</button><button class="btn" id="pWx"><svg><use href="#i-sun"/></svg>Wetter & Bulletin</button>
@@ -298,7 +300,10 @@ async function pointPanel(id){const p=S.points.find(x=>x.id===id);if(p)rememberO
      $("#pPl",P).onclick=()=>{closePanel();startPlan({start:[p.lat,p.lon],pid:p.id});};
      $("#pWx",P).onclick=()=>openPanel(()=>conditionsPanel(p.lat,p.lon,p.hoehe,p.name));if($("#pWxTop",P))$("#pWxTop",P).onclick=$("#pWx",P).onclick;
      $("#pDel",P).onclick=async()=>{if(!confirm(`«${p.name}» löschen? (bleibt 30 Tage im Papierkorb)`))return;p.del=Date.now();await savePoint(p);closePanel();toast("Gelöscht – im Papierkorb");};
-     $("#vAdd",P).onclick=async()=>{const d=$("#vD",P).value;if(!d)return toast("Datum wählen");p.visits=(p.visits||[]).concat({d,note:$("#vN",P).value.trim()});$("#vN",P).value="";$("#vN",P).defaultValue="";$("#vD",P).value=$("#vD",P).defaultValue;await savePoint(p);toast("Besuch gespeichert");refreshPanel();};
+     const d2=$("#vD2",P);if(d2){$("#vD",P).addEventListener("change",()=>{const d=$("#vD",P).value;if(d){d2.value=addDays(d,1);d2.dataset.ed="1";}});}
+     $("#vAdd",P).onclick=async()=>{const d=$("#vD",P).value;if(!d)return toast("Datum wählen");const v={d,note:$("#vN",P).value.trim()};
+       if(d2){const b=d2.value;if(b&&b<d)return toast("«Bis» liegt vor «Von»");if(b)v.d2=b;}
+       p.visits=(p.visits||[]).concat(v);$("#vN",P).value="";$("#vN",P).defaultValue="";$("#vD",P).value=$("#vD",P).defaultValue;if(d2)d2.value=d2.defaultValue;await savePoint(p);toast(d2?"Aufenthalt gespeichert":"Besuch gespeichert");refreshPanel();};
      if($("#vOld",P))$("#vOld",P).onclick=async()=>{p.visits=(p.visits||[]).concat({d:"",note:$("#vN",P).value.trim()});$("#vN",P).value="";$("#vN",P).defaultValue="";await savePoint(p);toast("Früherer Besuch gespeichert");refreshPanel();};
      $("#vN",P).onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#vAdd",P).click();}};
      $$("[data-delv]",P).forEach(b=>b.onclick=async()=>{const [d,n]=b.dataset.delv.split("|");if(!confirm(d?"Besuch vom "+fmtDate(d)+" löschen?":"Früheren Besuch (ohne Datum) löschen?"))return;

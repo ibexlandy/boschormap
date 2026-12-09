@@ -182,7 +182,7 @@ button.q.gb{width:100%;background:none;border:0;text-align:left;font:inherit;col
 .bm-mk-pane{will-change:transform}
 .uw{width:100%}.uwt{display:flex;align-items:center;gap:8px}.uwt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.uws{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#eef1f4;color:#46525c;white-space:nowrap}.uws.ok{background:#e3f4e8;color:#1f7a3a}.uws.off{background:#fde3e6;color:#c8102e}.uwp{height:6px;border-radius:3px;background:#e3e8ec;margin:6px 0;overflow:hidden}.uwp i{display:block;height:100%;background:#c8102e}.uwr{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 
-.mk.wild svg,.mk.stell svg,.mk.camp svg{width:24px;height:24px}.ic.cat.ib svg{width:25px;height:25px}
+.mk.wild svg,.mk.stell svg{width:24px;height:24px}.mk.camp svg{width:17px;height:17px}.ic.cat.ib svg{width:25px;height:25px}
 /* Gruppen naher Punkte, Filter */
 .clu{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;border:2.5px solid #fff;box-shadow:0 2px 7px rgba(10,25,40,.45);position:relative}
 .clu svg{width:20px;height:20px;stroke-width:1.9}
@@ -200,3 +200,5 @@ button.q.gb{width:100%;background:none;border:0;text-align:left;font:inherit;col
 .flt.on{opacity:1;filter:none;border-color:var(--nacht);box-shadow:inset 0 0 0 1px var(--nacht)}
 .flt .ic.cat{width:32px;height:32px;border-radius:10px}.flt .ic.cat svg{width:19px;height:19px}.flt .ic.cat.ib svg{width:23px;height:23px}
 .flt span{display:flex;flex-direction:column;font-size:13.5px;font-weight:600;line-height:1.2}.flt small{font-weight:400;color:var(--muted,#6b7785);font-size:12px}
+.ic.cat.k-camp svg{width:18px;height:18px}.flt .ic.cat.k-camp svg{width:16px;height:16px}.clu.k-camp svg{width:17px;height:17px}
+.vft{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vft label{display:flex;flex-direction:column;gap:2px;min-width:0}.vft .inp{min-width:0}

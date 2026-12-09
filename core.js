@@ -1,6 +1,6 @@
 /* BoschorMap – Grundlagen: Hilfsfunktionen, Speicher (IndexedDB), Koordinaten, Konstanten */
 "use strict";
-const APP_VERSION="8.2";
+const APP_VERSION="8.3";
 const LSP="bm_";            /* eigenes localStorage-Präfix – getrennt von IbexMap auf derselben Herkunft */
 const DBN="boschormap",TDBN="boschormap-tiles";
 
@@ -16,7 +16,10 @@ const fmtHm=m=>m==null?"–":fmtN(m)+" m";
 const fmtDur=s=>{if(s==null||!isFinite(s))return "–";s=Math.round(s/60);const h=Math.floor(s/60),m=s%60;return h?`${h} h ${String(m).padStart(2,"0")}`:`${m} min`;};
 /* Besuchsdatum: leer = früherer Besuch ohne bekanntes Datum */
 const fmtVisit=d=>d?fmtDate(d):"früher";
-const fmtDate=d=>{if(!d)return "";const m=String(d).match(/^(\d{4})-(\d\d)-(\d\d)/);return m?`${+m[3]}.${+m[2]}.${m[1]}`:String(d);};
+const fmtDate=d=>{if(!d)return "";const m=String(d).match(/^(\d{4})-(\d\d)-(\d\d)/);return m?`${m[3]}.${m[2]}.${m[1]}`:String(d);};
+const addDays=(d,n)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+n);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;};
+const STAY_CATS=["wild","stell","camp"];
+const nightsOf=v=>v.d&&v.d2?Math.round((new Date(v.d2+"T12:00")-new Date(v.d+"T12:00"))/864e5):0;
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
 const fmtDT=t=>{const d=new Date(t);return `${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;};
 const MB=b=>b<1e6?fmtN(b/1024)+" KB":fmtN(b/1048576,1)+" MB";
