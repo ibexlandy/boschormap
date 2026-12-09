@@ -376,6 +376,7 @@ function morePanel(){const it=(id,ic,t,s)=>`<button class="li" data-m="${id}"><s
    ${it("gpx","i-gpx","GPX importieren","Touren aus der Suunto-App, auch mehrere auf einmal")}
    ${it("photos","i-cam","Fotos als Orte","Fotos mit Aufnahmeort als Orte erfassen")}
    ${it("tcam","i-camgo","Foto unterwegs","Für die laufende Tour – kommt beim GPX-Import auf die Route")}
+   ${it("ibx","i-down","Aus IbexMap übernehmen","Stellplätze und Camping in der Schweiz, mit Fotos")}
    <h4 class="mgrp">Unterwegs</h4>
    ${it("regions","i-down","Offline-Regionen","Karten für unterwegs ohne Netz speichern")}
    ${it("cond","i-snow","Lawinenbulletin & Wetter","Für unterwegs speichern (SLF, MeteoSchweiz)")}
@@ -392,7 +393,7 @@ function morePanel(){const it=(id,ic,t,s)=>`<button class="li" data-m="${id}"><s
    ${it("settings","i-edit","Einstellungen","Zuhause, Speicher, App-Version")}
    ${it("info","i-info","Quellen und Hinweise","swisstopo, SLF, MeteoSchweiz, BRouter")}`,
    after(P){$$("[data-m]",P).forEach(b=>b.onclick=()=>{const m=b.dataset.m;
-     if(m==="gpx")$("#fGpx").click();else if(m==="photos")openPanel(photoImportStart);else if(m==="tcam")tripCam();else if(m==="regions")openPanel(regionsPanel);else if(m==="cond")openPanel(condCenterPanel);
+     if(m==="gpx")$("#fGpx").click();else if(m==="photos")openPanel(photoImportStart);else if(m==="tcam")tripCam();else if(m==="ibx")openPanel(ibexImportPanel);else if(m==="regions")openPanel(regionsPanel);else if(m==="cond")openPanel(condCenterPanel);
      else if(m==="home"){const h=S.settings.home;if(!h){closePanel();toast("Lange auf die Karte drücken und «Als Zuhause» wählen",4500);return;}closePanel();map.flyTo(h.lat,h.lon,Math.max(map.z,14));setTimeout(()=>openPanel(homePanel,{half:true}),500);}
      else if(m==="book")openPanel(gipfelbuchPanel);else if(m==="heat"){S.heat=!S.heat;ls("heat",S.heat?"1":"");closePanel();map.render();toast(S.heat?"Heatmap: alle gemachten Touren":"Heatmap aus");}
      else if(m==="tempo")openPanel(tempoPanel);else if(m==="check")openPanel(()=>checklistPanel());else if(m==="admin")showAdmin();else if(m==="drive")openPanel(drivePanel);

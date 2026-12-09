@@ -216,3 +216,37 @@ async function scanPhotos(files){const seen=new Set(await metaGet("photoSrc",[])
        if(navigator.onLine)for(let i=0;i<newPts.length;i++){const p=newPts[i];if(!(p.photos||[]).length)continue;progress("Höhen holen (swisstopo)",i,newPts.length);const h=await heightAt(p.lat,p.lon);if(h!=null){p.hoehe=h;p.hq="swisstopo";await savePoint(p);}await sleep(250);}
        progressDone();closePanel();toast(bad?`${done} Fotos übernommen, ${bad} nicht lesbar (Format HEIF? In der Samsung-Kamera «Bilder mit hoher Effizienz» ausschalten)`:`${done} Fotos übernommen`,bad?7000:3000);
        const np=newPts.find(p=>(p.photos||[]).length);if(np&&groups.length===1)showPoint(np.id);};}}));}
+/* ---------- Einmalig aus IbexMap übernehmen: Freier/Offizieller Stellplatz und Camping in der Schweiz ----------
+   Beide Apps laufen unter derselben Adresse, darum ist die IbexMap-Datenbank «reisebuch» auf demselben Gerät lesbar.
+   BoschorMap liest sie nur – an IbexMap wird nichts geändert. */
+const IBX_CATS=["wild","stell","camp"];
+function ibxOpen(){return new Promise(res=>{let r;try{r=indexedDB.open("reisebuch");}catch(e){return res(null);}
+  r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){}};/* gibt es nicht: nichts anlegen */
+  r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null);});}
+const ibxReq=q=>new Promise((res,rej)=>{q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
+async function ibxCandidates(){const db=await ibxOpen();if(!db)return null;
+  try{if(!db.objectStoreNames.contains("points"))return null;const all=await ibxReq(db.transaction("points").objectStore("points").getAll());
+    const ring=CH_POLY.map(q=>[q[1],q[0]]);const inCH=p=>{const c=String(p.country||"").toUpperCase();return c?(c==="CH"||c==="SCHWEIZ"||c==="SWITZERLAND"):pip(p.lat,p.lon,ring);};
+    const L=all.filter(p=>p&&!p.deleted&&IBX_CATS.includes(p.cat)&&isFinite(p.lat)&&isFinite(p.lon)&&inCH(p));
+    const dup=p=>S.points.some(q=>!q.del&&distM(q.lat,q.lon,p.lat,p.lon)<50);
+    const neu=L.filter(p=>!dup(p));return {neu,dup:L.length-neu.length};}
+  catch(e){return null;}finally{db.close();}}
+async function ibexImportPanel(){const r=await ibxCandidates();const T="Aus IbexMap übernehmen",ic=`<svg><use href="#i-down"/></svg>`;
+  if(!r)return {title:T,icon:ic,html:`<div class="note">Auf diesem Gerät sind keine IbexMap-Daten gespeichert. IbexMap muss im selben Browser installiert und hier mindestens einmal geöffnet worden sein.</div>`};
+  const n=c=>r.neu.filter(p=>p.cat===c).length,nph=r.neu.reduce((a,p)=>a+(p.photos||[]).length,0);
+  return {title:T,icon:ic,html:`<div class="card"><h3>Gefunden in der Schweiz</h3>
+    ${IBX_CATS.map(c=>`<div class="q">${catIc(c)}<span class="grow">${CATS[c].n}</span><b>${n(c)}</b></div>`).join("")}
+    <p class="muted small">${nph?`Mit ${nph} Foto${nph>1?"s":""}. `:""}${r.dup?`${r.dup} schon in BoschorMap vorhanden (gleiche Stelle) – werden übersprungen. `:""}Name, Beschreibung, Notiz und Bewertung werden übernommen. In IbexMap ändert sich nichts.</p>
+    ${r.neu.length?`<button class="btn pri full" id="ibGo"><svg><use href="#i-down"/></svg>${r.neu.length} Ort${r.neu.length>1?"e":""} übernehmen</button>`:`<div class="note">Nichts Neues zu übernehmen.</div>`}</div>`,
+   after(P){const b=$("#ibGo",P);if(b)b.onclick=async()=>{b.disabled=true;const k=await ibexImportRun(r.neu);closePanel();toast(`${k.n} Orte aus IbexMap übernommen${k.ph?`, ${k.ph} Fotos`:""}${k.bad?` (${k.bad} Fotos nicht lesbar)`:""}`,4000);};}};}
+async function ibexImportRun(L){const db=await ibxOpen();let n=0,ph=0,bad=0;const out=[];
+  try{for(const s of L){progress("Aus IbexMap übernehmen",n,L.length,s.title||CATS[s.cat].n);
+      const rate={gesamt:+s.stars||0};for(const [k] of (CRIT[s.cat]||[])){const v=(s.rate||{})[k];if(v&&+v.s)rate[k]=+v.s;}
+      const p={id:uid(),cat:s.cat,name:(s.title||"").trim()||CATS[s.cat].n,lat:+s.lat,lon:+s.lon,hoehe:null,hq:"",visits:[],photos:[],
+        note:[s.desc,s.note].map(x=>(x||"").trim()).filter(Boolean).join("\n\n"),rate,created:s.created||Date.now(),src:"ibexmap"};
+      if(navigator.onLine){try{const h=await heightAt(p.lat,p.lon);if(h!=null){p.hoehe=Math.round(h);p.hq="swisstopo";}}catch(e){}}
+      for(const id of (db&&s.photos)||[]){try{const rec=await ibxReq(db.transaction("photos").objectStore("photos").get(id));
+          if(!rec||!rec.blob){bad++;continue;}p.photos.push(await storePhoto(rec.blob,p.id));ph++;}catch(e){bad++;}}
+      p.mod=Date.now();await put("points",p);S.points.push(p);out.push(p);n++;}}
+  finally{if(db)db.close();progressDone();}
+  if(n){markDirty();refreshMarkers();}return {n,ph,bad};}

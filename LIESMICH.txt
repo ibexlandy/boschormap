@@ -1,4 +1,4 @@
-BoschorMap – v8.0 (privates Projekt)
+BoschorMap – v8.1 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,10 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v8.1
+- Mehr › «Aus IbexMap übernehmen»: übernimmt einmalig alle freien und offiziellen Stellplätze sowie Campingplätze in der Schweiz aus IbexMap – mit Name, Beschreibung, Notiz, Bewertung, Fotos und Höhe. Vorher zeigt die App, wie viele gefunden wurden. Punkte, die schon in BoschorMap an derselben Stelle liegen, werden übersprungen; nochmals ausführen gibt keine Doppelten. In IbexMap ändert sich nichts.
+- Voraussetzung: IbexMap ist auf demselben Gerät im selben Browser installiert und wurde dort einmal geöffnet.
 
 NEU IN v8.0
 - Drei neue Kategorien wie in IbexMap, mit denselben Symbolen: «Freier Stellplatz», «Offizieller Stellplatz» und «Camping». Bewertung wie in IbexMap (z. B. Umgebung, Sanitär, Kosten/Nutzen, Restaurant). Die Suche erkennt Campingplätze und Wohnmobil-Stellplätze automatisch.
