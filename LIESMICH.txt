@@ -1,4 +1,4 @@
-BoschorMap – v8.3 (privates Projekt)
+BoschorMap – v8.4 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,9 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v8.4
+- Zuhause: Wettersymbol von heute oben im Titel, antippen öffnet die Prognose.
 
 NEU IN v8.3
 - Datum überall mit zwei Stellen: 06.12.2026 statt 6.12.2026.

@@ -168,12 +168,14 @@ let homeMk=null;
 function drawHome(){if(homeMk){map.removeMarker(homeMk);homeMk=null;}const h=S.settings.home;if(!h)return;
   homeMk=map.addMarker({lat:h.lat,lon:h.lon,anchor:[17,17],z:45,cls:"homemk",html:`<div class="hm"><svg><use href="#i-home"/></svg></div>`});homeMk.home=true;}
 async function setHome(lat,lon){const had=!!S.settings.home;S.settings.home={lat:+lat.toFixed(6),lon:+lon.toFixed(6)};await saveSettings();clearTemp();closePanel();drawHome();toast(had?"Zuhause verschoben":"Zuhause gesetzt");}
-function homePanel(){const h=S.settings.home;if(!h)return {title:"Zuhause",html:`<div class="card muted">Noch kein Zuhause gesetzt. Lange auf die Karte drücken und «Als Zuhause» wählen.</div>`};
-  return {title:"Zuhause",icon:`<span class="ic" style="background:#24507a"><svg><use href="#i-home"/></svg></span>`,half:true,html:`<div class="card muted">${h.lat.toFixed(5)}, ${h.lon.toFixed(5)}</div>
+async function homePanel(){const h=S.settings.home;if(!h)return {title:"Zuhause",html:`<div class="card muted">Noch kein Zuhause gesetzt. Lange auf die Karte drücken und «Als Zuhause» wählen.</div>`};
+  const wx=await weatherAt(h.lat,h.lon,null).catch(()=>null),wd=wx&&wx.days.find(d=>d.date===today());
+  return {title:"Zuhause",icon:`<span class="ic" style="background:#24507a"><svg><use href="#i-home"/></svg></span>`,half:true,
+    tools:wd&&wd.sy?`<button class="ib wxb" id="hoWxTop" aria-label="Wetter heute: ${esc(wxText(wd.sy))}" title="Wetter heute: ${esc(wxText(wd.sy))} – antippen für Prognose">${wxIcon(wd.sy,28)}</button>`:"",html:`<div class="card muted">${h.lat.toFixed(5)}, ${h.lon.toFixed(5)}</div>
     <div class="btns"><button class="btn" id="hoR"><svg><use href="#i-flag"/></svg>Tour von hier planen</button><button class="btn" id="hoW"><svg><use href="#i-sun"/></svg>Wetter</button></div>
     <p class="muted small" style="margin:10px 2px">Verschieben: lange an die neue Stelle drücken → «Zuhause hierher».</p>
     <div class="btns"><button class="btn red" id="hoX"><svg><use href="#i-trash"/></svg>Zuhause entfernen</button></div>`,
-    after(P){$("#hoR",P).onclick=()=>{closePanel();startPlan({start:[h.lat,h.lon]});};$("#hoW",P).onclick=()=>openPanel(()=>conditionsPanel(h.lat,h.lon,null,"Zuhause",{noBul:true}));
+    after(P){$("#hoR",P).onclick=()=>{closePanel();startPlan({start:[h.lat,h.lon]});};$("#hoW",P).onclick=()=>openPanel(()=>conditionsPanel(h.lat,h.lon,null,"Zuhause",{noBul:true}));if($("#hoWxTop",P))$("#hoWxTop",P).onclick=$("#hoW",P).onclick;
       $("#hoX",P).onclick=async()=>{if(!confirm("Zuhause entfernen?"))return;delete S.settings.home;await saveSettings();drawHome();closePanel();toast("Zuhause entfernt");};}};}
 /* Kartenfilter (pro Gerät) und Gruppieren naher Punkte wie in IbexMap:
    bis Zoom 8 alle Kategorien gemischt, Zoom 9–10 pro Kategorie, ab Zoom 11 alle einzeln */
