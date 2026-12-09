@@ -183,3 +183,20 @@ button.q.gb{width:100%;background:none;border:0;text-align:left;font:inherit;col
 .uw{width:100%}.uwt{display:flex;align-items:center;gap:8px}.uwt b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.uws{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#eef1f4;color:#46525c;white-space:nowrap}.uws.ok{background:#e3f4e8;color:#1f7a3a}.uws.off{background:#fde3e6;color:#c8102e}.uwp{height:6px;border-radius:3px;background:#e3e8ec;margin:6px 0;overflow:hidden}.uwp i{display:block;height:100%;background:#c8102e}.uwr{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px}
 
 .mk.wild svg,.mk.stell svg,.mk.camp svg{width:24px;height:24px}.ic.cat.ib svg{width:25px;height:25px}
+/* Gruppen naher Punkte, Filter */
+.clu{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;border:2.5px solid #fff;box-shadow:0 2px 7px rgba(10,25,40,.45);position:relative}
+.clu svg{width:20px;height:20px;stroke-width:1.9}
+.clu b{position:absolute;right:-8px;top:-8px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--nacht);color:#fff;font:700 11.5px/20px system-ui,sans-serif;text-align:center;border:2px solid #fff}
+.clu.mix{background:linear-gradient(145deg,#3d5a78,var(--nacht))}.clu.mix b{position:static;background:none;border:0;font-size:14px;padding:0;min-width:0;height:auto;line-height:1}
+#map.zs .mk{transform:scale(.78)}#map.zs .mk.done:after{transform:scale(.9)}
+#bFilt{position:relative}#bFilt.on{background:var(--nacht);color:#fff}#bFilt i{position:absolute;right:-5px;top:-5px;min-width:18px;height:18px;border-radius:9px;background:var(--rot);color:#fff;font:700 11px/18px system-ui,sans-serif;font-style:normal;text-align:center;padding:0 4px;border:2px solid #fff}
+#filtPill{position:absolute;left:12px;right:68px;top:10px;z-index:30;display:flex;justify-content:center;pointer-events:none}#filtPill[hidden]{display:none}
+#filtPill>*{pointer-events:auto}
+#filtPill .ft{display:flex;align-items:center;gap:6px;max-width:100%;background:var(--nacht);color:#fff;font-size:13px;font-weight:600;padding:7px 10px 7px 12px;border-radius:18px 0 0 18px;box-shadow:var(--sh);white-space:nowrap;overflow:hidden;cursor:pointer}
+#filtPill .ft span{overflow:hidden;text-overflow:ellipsis}#filtPill .ft svg{width:15px;height:15px;flex:none}
+#filtPill button{border:0;background:var(--nacht);color:#fff;border-left:1px solid rgba(255,255,255,.25);border-radius:0 18px 18px 0;padding:0 10px;box-shadow:var(--sh);display:grid;place-items:center}#filtPill button svg{width:16px;height:16px}
+.fltg{display:grid!important;grid-template-columns:1fr 1fr;gap:8px}
+.flt{display:flex!important;width:auto!important;min-width:0;margin:0!important;align-items:center;gap:9px;padding:7px 9px;border-radius:12px;border:1.5px solid var(--li);background:#fff;text-align:left;font:inherit;color:inherit;opacity:.5;filter:grayscale(.7)}
+.flt.on{opacity:1;filter:none;border-color:var(--nacht);box-shadow:inset 0 0 0 1px var(--nacht)}
+.flt .ic.cat{width:32px;height:32px;border-radius:10px}.flt .ic.cat svg{width:19px;height:19px}.flt .ic.cat.ib svg{width:23px;height:23px}
+.flt span{display:flex;flex-direction:column;font-size:13.5px;font-weight:600;line-height:1.2}.flt small{font-weight:400;color:var(--muted,#6b7785);font-size:12px}

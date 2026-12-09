@@ -1,4 +1,4 @@
-BoschorMap – v8.1 (privates Projekt)
+BoschorMap – v8.2 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,11 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v8.2
+- Nahe Orte werden auf der Karte gruppiert (Kreis mit Zahl, wie in IbexMap): bis Zoom 8 alle zusammen, auf Zoom 9–10 pro Kategorie, ab Zoom 11 alle einzeln. Antippen zoomt hinein. Im Filter ausschaltbar.
+- Neuer Filter-Knopf auf der Karte (Trichter, wie in IbexMap): Kategorien einzeln ein- und ausblenden, dazu «Alle zeigen», «Nur Berg» und «Nur Übernachten». Ist etwas ausgeblendet, zeigt der Knopf die Zahl und oben steht «Ausgeblendet: …» – mit ✕ ist wieder alles sichtbar. Der Filter gilt pro Gerät.
+- Unter Zoom 10 sind die Symbole etwas kleiner.
 
 NEU IN v8.1
 - Mehr › «Aus IbexMap übernehmen»: übernimmt einmalig alle freien und offiziellen Stellplätze sowie Campingplätze in der Schweiz aus IbexMap – mit Name, Beschreibung, Notiz, Bewertung, Fotos und Höhe. Vorher zeigt die App, wie viele gefunden wurden. Punkte, die schon in BoschorMap an derselben Stelle liegen, werden übersprungen; nochmals ausführen gibt keine Doppelten. In IbexMap ändert sich nichts.

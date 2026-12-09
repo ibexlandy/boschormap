@@ -65,7 +65,9 @@ function initMap(){const v=viewPrefs();map=new BMap.Map($("#map"),{minZoom:7,max
   map.addDrawer(drawTours);map.addDrawer(drawMisc);map.addDrawer(drawSteep);map.addDrawer(drawCheck);map.addDrawer(drawHeat);
   map.on("moveend",()=>{const c=map.getCenter();ls("lastview",JSON.stringify({lat:+c.lat.toFixed(5),lon:+c.lon.toFixed(5),z:Math.round(map.z*4)/4}));});
   const zInd=()=>{const e=$("#zInd");if(e)e.textContent="Zoom "+Math.round(map.z);};zInd();
-  map.on("move",()=>{$("#map").classList.toggle("zl",map.z>=13);zInd();});
+  map.on("move",()=>{$("#map").classList.toggle("zl",map.z>=13);$("#map").classList.toggle("zs",map.z<10);zInd();});$("#map").classList.toggle("zs",map.z<10);
+  map.on("moveend",()=>{{const z=Math.round(map.z);if(cluZ!==z&&(cluZ<CLU_MAXZ||z<CLU_MAXZ))refreshMarkers();}});
+  $("#bFilt").onclick=()=>openPanel(filterPanel,{half:true});
   map.on("click",onMapClick);map.on("markerclick",onMarkerClick);map.on("longpress",onLongPress);
   map.on("markerdragend",e=>{if(e.marker===tempMk&&tempMk.drag)onLongPress({lat:e.lat,lon:e.lon},true);});
   $("#bZin").onclick=()=>map.zoomAnim(Math.round(map.z)+1);$("#bZout").onclick=()=>map.zoomAnim(Math.round(map.z)-1);
@@ -173,8 +175,43 @@ function homePanel(){const h=S.settings.home;if(!h)return {title:"Zuhause",html:
     <div class="btns"><button class="btn red" id="hoX"><svg><use href="#i-trash"/></svg>Zuhause entfernen</button></div>`,
     after(P){$("#hoR",P).onclick=()=>{closePanel();startPlan({start:[h.lat,h.lon]});};$("#hoW",P).onclick=()=>openPanel(()=>conditionsPanel(h.lat,h.lon,null,"Zuhause",{noBul:true}));
       $("#hoX",P).onclick=async()=>{if(!confirm("Zuhause entfernen?"))return;delete S.settings.home;await saveSettings();drawHome();closePanel();toast("Zuhause entfernt");};}};}
-function refreshMarkers(){drawHome();const v=viewPrefs();for(const m of markers.values())map.removeMarker(m);markers.clear();if(v.showPts===false)return;
-  for(const p of S.points){if(p.del)continue;const m=map.addMarker({lat:p.lat,lon:p.lon,anchor:[15,15],html:markerHTML(p),z:p.cat==="gipfel"?3:2});m.pid=p.id;markers.set(p.id,m);}}
+/* Kartenfilter (pro Gerät) und Gruppieren naher Punkte wie in IbexMap:
+   bis Zoom 8 alle Kategorien gemischt, Zoom 9–10 pro Kategorie, ab Zoom 11 alle einzeln */
+const CLU_MAXZ=11,CLU_MIXZ=9,CLU_R=46;let cluZ=null;
+const hiddenCats=()=>viewPrefs().hideCats||[];
+const cluOn=()=>viewPrefs().clu!==false;
+function visPoints(){const h=hiddenCats();return S.points.filter(p=>!p.del&&!h.includes(CATS[p.cat]?p.cat:"ort"));}
+function clusterPoints(L,z){const n=256*2**z,mix=z<CLU_MIXZ,B=new Map(),items=[];
+  for(const p of L){const it={p,x:BMap.lonX(p.lon)*n,y:BMap.latY(p.lat)*n,c:mix?"*":p.cat,done:false};items.push(it);const k=Math.floor(it.x/CLU_R)+"|"+Math.floor(it.y/CLU_R);if(!B.has(k))B.set(k,[]);B.get(k).push(it);}
+  const out=[];for(const it of items){if(it.done)continue;it.done=true;const list=[it.p],gx=Math.floor(it.x/CLU_R),gy=Math.floor(it.y/CLU_R);
+    if(it.p.id!==selPoint)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(const o of B.get((gx+dx)+"|"+(gy+dy))||[]){if(o.done||o.c!==it.c||o.p.id===selPoint)continue;if((o.x-it.x)**2+(o.y-it.y)**2<=CLU_R*CLU_R){o.done=true;list.push(o.p);}}
+    out.push({c:it.c,list});}
+  return out;}
+function cluHTML(g){const n=g.list.length;if(g.c==="*")return `<div class="clu mix"><b>${n}</b></div>`;const k=CATS[g.c]||CATS.ort;
+  return `<div class="clu" style="background:${catBg(k)}">${catSvg(g.c)}<b>${n}</b></div>`;}
+function refreshMarkers(){drawHome();const v=viewPrefs();for(const m of markers.values())map.removeMarker(m);markers.clear();filterState();if(v.showPts===false)return;
+  const L=visPoints(),z=Math.round(map.z);cluZ=z;
+  const groups=cluOn()&&z<CLU_MAXZ?clusterPoints(L,z):L.map(p=>({c:p.cat,list:[p]}));
+  for(const g of groups){if(g.list.length===1){const p=g.list[0];const m=map.addMarker({lat:p.lat,lon:p.lon,anchor:[15,15],html:markerHTML(p),z:p.cat==="gipfel"?3:2});m.pid=p.id;markers.set(p.id,m);continue;}
+    let la=0,lo=0,s=90,w=180,nn=-90,e=-180;for(const p of g.list){la+=p.lat;lo+=p.lon;s=Math.min(s,p.lat);nn=Math.max(nn,p.lat);w=Math.min(w,p.lon);e=Math.max(e,p.lon);}
+    const m=map.addMarker({lat:la/g.list.length,lon:lo/g.list.length,anchor:[17,17],html:cluHTML(g),z:4});m.onClick=()=>{const bb=[s,w,nn,e];
+      if(nn-s<0.002&&e-w<0.002)map.flyTo(la/g.list.length,lo/g.list.length,CLU_MAXZ);else{map.fitBounds(bb,60,sheetPad(),sheetPadR());if(map.z<z+1)map.flyTo((s+nn)/2,(w+e)/2,Math.min(CLU_MAXZ,z+2));}};
+    markers.set("c"+markers.size,m);}}
+/* Filter-Knopf: Zahl der ausgeblendeten Kategorien, oben ein Hinweis «Gefiltert: …» mit ✕ */
+function filterState(){const h=hiddenCats().filter(k=>CATS[k]);const b=$("#bFilt");if(b){b.classList.toggle("on",h.length>0);const n=$("#bFilt i");if(n){n.textContent=h.length;n.hidden=!h.length;}}
+  const pl=$("#filtPill");if(!pl)return;pl.hidden=!h.length;if(!h.length)return;
+  pl.innerHTML=`<span class="ft"><svg><use href="#i-filter"/></svg><span>Ausgeblendet: ${esc(h.map(k=>CATS[k].n).join(" · "))}</span></span><button aria-label="Filter aufheben"><svg><use href="#i-close"/></svg></button>`;
+  $(".ft",pl).onclick=()=>openPanel(filterPanel,{half:true});$("button",pl).onclick=()=>{const v=viewPrefs();v.hideCats=[];saveViewPrefs(v);refreshMarkers();if($("#fltOk"))refreshPanel();toast("Alle Orte wieder sichtbar",1800);};}
+function filterPanel(){const h=hiddenCats(),cnt=k=>S.points.filter(p=>!p.del&&p.cat===k).length;
+  const groups=[["Berg",["gipfel","huette","pass","see","ort"]],["Übernachten",["wild","stell","camp"]]];
+  return {title:"Auf der Karte anzeigen",icon:`<svg><use href="#i-filter"/></svg>`,html:`
+   ${groups.map(([t,ks])=>`<div class="card"><h3>${t}</h3><div class="fltg">${ks.map(k=>`<button class="flt${h.includes(k)?"":" on"}" data-k="${k}">${catIc(k)}<span>${CATS[k].n}<small>${cnt(k)}</small></span></button>`).join("")}</div></div>`).join("")}
+   <div class="btns"><button class="btn" id="fltAll">Alle zeigen</button><button class="btn" id="fltBerg">Nur Berg</button><button class="btn" id="fltCamp">Nur Übernachten</button></div>
+   <label class="tg card"><span>Nahe Punkte gruppieren<br><small class="muted">bis Zoom ${CLU_MAXZ-1}; Antippen zoomt hinein</small></span><span class="sw2"><input type="checkbox" id="fltClu"${cluOn()?" checked":""}><i></i></span></label><span id="fltOk" hidden></span>`,
+   after(P){const set=hc=>{const v=viewPrefs();v.hideCats=hc;saveViewPrefs(v);refreshMarkers();refreshPanel();};
+     $$("[data-k]",P).forEach(b=>b.onclick=()=>{const k=b.dataset.k,cur=hiddenCats();set(cur.includes(k)?cur.filter(x=>x!==k):cur.concat(k));});
+     $("#fltAll",P).onclick=()=>set([]);$("#fltBerg",P).onclick=()=>set(["wild","stell","camp"]);$("#fltCamp",P).onclick=()=>set(["gipfel","huette","pass","see","ort"]);
+     $("#fltClu",P).onchange=e=>{const v=viewPrefs();v.clu=e.target.checked;saveViewPrefs(v);refreshMarkers();};}};}
 
 /* ---------- Standort (ohne Aufzeichnung) ---------- */
 let locFirst=false,meAcc=null;
