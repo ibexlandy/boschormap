@@ -76,7 +76,7 @@ function initMap(){const v=viewPrefs();map=new BMap.Map($("#map"),{minZoom:7,max
   map.on("move",()=>{$("#map").classList.toggle("zl",map.z>=13);$("#map").classList.toggle("zs",map.z<10);zInd();});$("#map").classList.toggle("zs",map.z<10);
   map.on("moveend",()=>{{const z=Math.round(map.z);if(cluZ!==z&&(cluZ<CLU_MAXZ||z<CLU_MAXZ))refreshMarkers();}});
   $("#bFilt").onclick=()=>openPanel(filterPanel,{half:true});
-  map.on("moveend",offIndSoon);$("#offInd").onclick=offIndTap;offIndSoon();
+  map.on("moveend",labelsSoon);map.on("moveend",offIndSoon);$("#offInd").onclick=offIndTap;offIndSoon();
   map.on("click",onMapClick);map.on("markerclick",onMarkerClick);map.on("longpress",onLongPress);
   map.on("markerdragend",e=>{if(e.marker===tempMk&&tempMk.drag)onLongPress({lat:e.lat,lon:e.lon},true);});
   $("#bZin").onclick=()=>map.zoomAnim(Math.round(map.z)+1);$("#bZout").onclick=()=>map.zoomAnim(Math.round(map.z)-1);
@@ -200,6 +200,22 @@ function clusterPoints(L,z){const n=256*2**z,mix=z<CLU_MIXZ,B=new Map(),items=[]
   return out;}
 function cluHTML(g){const n=g.list.length;if(g.c==="*")return `<div class="clu mix"><b>${n}</b></div>`;const k=CATS[g.c]||CATS.ort;
   return `<div class="clu k-${g.c}" style="background:${catBg(k)}">${catSvg(g.c)}<b>${n}</b></div>`;}
+/* Beschriftungen ohne Überlappung: wichtige zuerst (ausgewählt, Gipfel, Hütten, übrige; dann höher), je Lage unten/rechts/links/oben;
+   passt keine, wird die Beschriftung ausgeblendet (Symbol bleibt). Läuft nur nach Zoomänderung oder Neuzeichnen, nicht beim Verschieben. */
+let lblT=0,lblZ=null;const LBL_PRIO={gipfel:3,huette:2};
+function labelsSoon(){clearTimeout(lblT);lblT=setTimeout(layoutLabels,90);}
+function layoutLabels(){const M=$("#map");if(!M||!M.classList.contains("zl"))return;lblZ=Math.round(map.z*4)/4;const pm=new Map(S.points.map(p=>[p.id,p]));
+  const W=innerWidth,H=innerHeight,items=[];for(const m of markers.values()){const L=m.el&&m.el.querySelector(".mkl");if(L&&L.className!=="mkl")L.className="mkl";}/* erst zurücksetzen, dann messen (ausgeblendete hätten Grösse 0) */
+  for(const m of markers.values()){if(!m.pid||!m.el)continue;const L=m.el.querySelector(".mkl"),K=m.el.querySelector(".mk");if(!L||!K)continue;
+    const r=K.getBoundingClientRect();if(r.right<-150||r.left>W+150||r.bottom<-150||r.top>H+150){L.className="mkl";continue;}
+    const p=pm.get(m.pid)||{};items.push({L,r,w:L.offsetWidth,h:L.offsetHeight,pr:(m.pid===selPoint?10:0)+(LBL_PRIO[p.cat]||1),hh:+p.hoehe||0});}
+  items.sort((a,b)=>b.pr-a.pr||b.hh-a.hh);
+  const placed=items.map(i=>({l:i.r.left+1,t:i.r.top+1,r:i.r.right-1,b:i.r.bottom-1}));/* Symbole nicht überdecken */
+  const hit=(a,skip)=>placed.some((q,j)=>j!==skip&&a.l<q.r&&a.r>q.l&&a.t<q.b&&a.b>q.t);
+  items.forEach((i,ix)=>{const cx=(i.r.left+i.r.right)/2,cy=(i.r.top+i.r.bottom)/2,g=4,{w,h}=i;
+    const C=[["",{l:cx-w/2,t:i.r.bottom+g,r:cx+w/2,b:i.r.bottom+g+h}],["pr",{l:i.r.right+g,t:cy-h/2,r:i.r.right+g+w,b:cy+h/2}],["pl",{l:i.r.left-g-w,t:cy-h/2,r:i.r.left-g,b:cy+h/2}],["pt",{l:cx-w/2,t:i.r.top-g-h,r:cx+w/2,b:i.r.top-g}]];
+    const own=ix;let ok=C.find(([,a])=>!hit(a,own))||(i.pr>=10?C[0]:null);/* ausgewählter Ort: immer beschriften */
+    if(ok){i.L.className="mkl"+(ok[0]?" "+ok[0]:"");placed.push(ok[1]);}else i.L.className="mkl hid";});}
 function refreshMarkers(){drawHome();const v=viewPrefs();for(const m of markers.values())map.removeMarker(m);markers.clear();filterState();if(v.showPts===false)return;
   const L=visPoints(),z=Math.round(map.z);cluZ=z;
   const groups=cluOn()&&z<CLU_MAXZ?clusterPoints(L,z):L.map(p=>({c:p.cat,list:[p]}));
@@ -207,7 +223,7 @@ function refreshMarkers(){drawHome();const v=viewPrefs();for(const m of markers.
     let la=0,lo=0,s=90,w=180,nn=-90,e=-180;for(const p of g.list){la+=p.lat;lo+=p.lon;s=Math.min(s,p.lat);nn=Math.max(nn,p.lat);w=Math.min(w,p.lon);e=Math.max(e,p.lon);}
     const m=map.addMarker({lat:la/g.list.length,lon:lo/g.list.length,anchor:[17,17],html:cluHTML(g),z:4});m.onClick=()=>{const bb=[s,w,nn,e];
       if(nn-s<0.002&&e-w<0.002)map.flyTo(la/g.list.length,lo/g.list.length,CLU_MAXZ);else{map.fitBounds(bb,60,sheetPad(),sheetPadR());if(map.z<z+1)map.flyTo((s+nn)/2,(w+e)/2,Math.min(CLU_MAXZ,z+2));}};
-    markers.set("c"+markers.size,m);}}
+    markers.set("c"+markers.size,m);}labelsSoon();}
 /* Filter-Knopf: Zahl der ausgeblendeten Kategorien, oben ein Hinweis «Gefiltert: …» mit ✕ */
 function filterState(){const h=hiddenCats().filter(k=>CATS[k]);const b=$("#bFilt");if(b){b.classList.toggle("on",h.length>0);const n=$("#bFilt i");if(n){n.textContent=h.length;n.hidden=!h.length;}}
   const pl=$("#filtPill");if(!pl)return;pl.hidden=!h.length;if(!h.length)return;
