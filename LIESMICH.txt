@@ -1,4 +1,4 @@
-BoschorMap – v9.1 (privates Projekt)
+BoschorMap – v9.2 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,9 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v9.2
+- Beschriftungen auf der Karte heller und leichter: weiss durchscheinend mit dunkler Schrift statt schwarzer Kasten.
 
 NEU IN v9.1
 - Beschriftungen auf der Karte überlappen nicht mehr: Wenn unter dem Symbol kein Platz ist, steht der Name rechts, links oder darüber; ist nirgends Platz, wird er ausgeblendet (beim Hineinzoomen erscheint er wieder). Wichtigere zuerst: ausgewählter Ort, Gipfel, Hütten, übrige, bei Gleichstand der höhere.

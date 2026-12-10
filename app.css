@@ -223,3 +223,6 @@ button.q.gb{width:100%;background:none;border:0;text-align:left;font:inherit;col
 .mkl.pl{left:auto;right:36px;top:50%;transform:translateY(-50%);text-align:right;border-left:0;border-right:3px solid var(--c,#4fb3ff)}
 .mkl.pt{top:auto;bottom:37px}
 .mkl.hid{display:none!important}
+/* Beschriftung leichter: hell, leicht durchscheinend, dunkle Schrift */
+.mkl{background:rgba(255,255,255,.86);color:#1d2d3c;font-weight:650;box-shadow:0 1px 3px rgba(16,28,40,.28);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);padding:3px 7px 3px 6px;border-radius:7px}
+.mkl b{color:#4a5a69;opacity:1;font-weight:500}
