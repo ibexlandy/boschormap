@@ -75,7 +75,7 @@ async function syncDrive(quiet){if(syncing)return;if(!gdClient()){if(!quiet)open
       if(raw&&!gf){await gdUpload("bm_gpx_"+t.id+".gpx.gz",await gzip(raw.gpx));}else if(gf&&!raw&&t.status==="gemacht"){try{await put("raw",{id:t.id,gpx:await gunzip(await gdGet(gf.id))});}catch(e){}}}
     for(const t of S.tours.filter(t=>t.del)){for(const nm of ["bm_linie_"+t.id+".json.gz","bm_gpx_"+t.id+".gpx.gz"]){const f=byName.get(nm);if(f)await gdDel(f.id);}}
     /* 3. Fotos */
-    const need=new Set();for(const p of S.points)if(!p.del)for(const id of p.photos||[])need.add(id);for(const t of S.tours)if(!t.del)for(const x of t.photos||[])need.add(x.id);const locPh=new Set(await getKeys("photos"));let k=0;
+    const need=new Set();for(const p of S.points)if(!p.del){for(const id of p.photos||[])need.add(id);for(const v of p.visits||[])if(v.rc)need.add(v.rc);}for(const t of S.tours)if(!t.del)for(const x of t.photos||[])need.add(x.id);const locPh=new Set(await getKeys("photos"));let k=0;
     const up=[...locPh].filter(id=>need.has(id)&&!byName.has("bm_foto_"+id+".jpg")),down=[...need].filter(id=>!locPh.has(id)&&byName.has("bm_foto_"+id+".jpg"));
     for(const id of up){k++;P("Fotos hochladen",k,up.length);const ph=await getOne("photos",id);await gdUpload("bm_foto_"+id+".jpg",ph.blob,null,{pid:ph.pid||"",t:String(ph.t||0)});}
     k=0;for(const id of down){k++;P("Fotos laden",k,down.length);const f=byName.get("bm_foto_"+id+".jpg");const blob=await gdGet(f.id);let thumb=null;try{thumb=await resizeImg(blob,320,0.7);}catch(e){}

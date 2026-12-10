@@ -33,8 +33,16 @@ async function renderPanel(){const top=nav[nav.length-1];if(!top)return;const P=
   P.innerHTML=`${top.o.half||r.half?`<button class="grab" aria-label="${half?"Grösser":"Kleiner"}"><i></i></button>`:""}<div class="ph">${nav.length>1?`<button class="ib" data-hdr="back" aria-label="Zurück"><svg><use href="#i-back"/></svg></button>`:""}<h2>${r.icon||""}<span>${esc(r.title||"")}</span></h2>${r.tools||""}<button class="ib" data-hdr="close" aria-label="Schliessen"><svg><use href="#i-close"/></svg></button></div><div class="pb">${r.html||""}</div>${r.foot?`<div class="pfoot">${r.foot}</div>`:""}`;
   P.querySelector('[data-hdr="close"]').onclick=()=>r.onClose?r.onClose():closePanel();const gb=P.querySelector(".grab");
   if(gb){const tog=()=>{const full=$("#sheet").classList.toggle("half")===false;ls("sheetFull",full?"1":"0");gb.setAttribute("aria-label",full?"Kleiner":"Grösser");};gb.onclick=tog;
-    let y0=null;gb.addEventListener("pointerdown",e=>{y0=e.clientY;});gb.addEventListener("pointerup",e=>{if(y0==null)return;const dy=e.clientY-y0;y0=null;const isHalf=$("#sheet").classList.contains("half");
-      if(dy<-25&&isHalf)tog();else if(dy>25&&!isHalf)tog();});}const bb=P.querySelector('[data-hdr="back"]');if(bb)bb.onclick=panelBack;
+    /* Ziehen am Griff oder an der Titelzeile: hoch = gross, runter = klein, aus klein weiter runter = schliessen */
+    let y0=null,dy=0,moved=false,pid=null;const pn=$("#panel"),sh=$("#sheet");
+    const down=e=>{if(e.button>0||e.target.closest("button:not(.grab),a,input,textarea,select"))return;y0=e.clientY;dy=0;moved=false;pid=e.pointerId;try{e.currentTarget.setPointerCapture(pid);}catch(_){}pn.style.transition="none";};
+    const move=e=>{if(y0==null||e.pointerId!==pid)return;dy=e.clientY-y0;if(Math.abs(dy)>6)moved=true;if(!moved)return;const half=sh.classList.contains("half");
+      pn.style.transform=dy>0?`translateY(${dy}px)`:half?`translateY(${Math.max(dy,-60)/3}px)`:"";};
+    const up=e=>{if(y0==null||e.pointerId!==pid)return;y0=null;pn.style.transition="";pn.style.transform="";if(!moved)return;const half=sh.classList.contains("half");
+      if(dy<-35&&half)tog();else if(dy>35&&!half)tog();else if(dy>110&&half)(r.onClose?r.onClose():closePanel());
+      gb._noClick=true;setTimeout(()=>{gb._noClick=false;},350);};
+    gb.onclick=()=>{if(!gb._noClick)tog();};
+    for(const el of [gb,P.querySelector(".ph")].filter(Boolean)){el.addEventListener("pointerdown",down);el.addEventListener("pointermove",move);el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);}}const bb=P.querySelector('[data-hdr="back"]');if(bb)bb.onclick=panelBack;
   if(!top.o.keepScroll)P.scrollTop=0;bindStars(P);if(r.after)try{await r.after(P);}catch(e){console.error(e);toast(e.message);}
   for(const [id,v] of keep){const e=P.querySelector("#"+CSS.escape(id));if(e&&e.value===e.defaultValue){e.value=v;e.dataset.ed="1";}}if(fid){const e=P.querySelector("#"+CSS.escape(fid));if(e)try{e.focus({preventScroll:true});}catch(x){}}}
 function refreshPanel(){if(nav.length){nav[nav.length-1].o.keepScroll=true;renderPanel().then(()=>{if(nav.length)nav[nav.length-1].o.keepScroll=false;});}}
@@ -68,11 +76,12 @@ function initMap(){const v=viewPrefs();map=new BMap.Map($("#map"),{minZoom:7,max
   map.on("move",()=>{$("#map").classList.toggle("zl",map.z>=13);$("#map").classList.toggle("zs",map.z<10);zInd();});$("#map").classList.toggle("zs",map.z<10);
   map.on("moveend",()=>{{const z=Math.round(map.z);if(cluZ!==z&&(cluZ<CLU_MAXZ||z<CLU_MAXZ))refreshMarkers();}});
   $("#bFilt").onclick=()=>openPanel(filterPanel,{half:true});
+  map.on("moveend",offIndSoon);$("#offInd").onclick=offIndTap;offIndSoon();
   map.on("click",onMapClick);map.on("markerclick",onMarkerClick);map.on("longpress",onLongPress);
   map.on("markerdragend",e=>{if(e.marker===tempMk&&tempMk.drag)onLongPress({lat:e.lat,lon:e.lon},true);});
   $("#bZin").onclick=()=>map.zoomAnim(Math.round(map.z)+1);$("#bZout").onclick=()=>map.zoomAnim(Math.round(map.z)-1);
   $("#bLayers").onclick=()=>openPanel(layersPanel);$("#bLoc").onclick=toggleLocate;$("#bCam").onclick=tripCam;$("#bAdd").onclick=startPlace;}
-function setBase(k){const b=BASES[k]||BASES.lk;if(baseLayer)map.removeLayer(baseLayer);
+function setBase(k){const b=BASES[k]||BASES.lk;if(baseLayer)map.removeLayer(baseLayer);if(typeof offIndSoon==="function")setTimeout(offIndSoon,50);
   baseLayer=map.addLayer(new BMap.TileLayer({url:layerUrl(b.id,b.f),max:b.max,min:7,z:1,bounds:CH_BOUNDS}));const v=viewPrefs();v.base=k;saveViewPrefs(v);}
 function setOverlay(k,on){const o=OVERLAYS[k];if(ovLayers[k]){ovLayers[k].forEach(l=>map.removeLayer(l));delete ovLayers[k];}if(!o)return;
   if(on)ovLayers[k]=o.ids.map((id,i)=>map.addLayer(new BMap.TileLayer({url:layerUrl(id,"png"),max:o.max,min:7,hideBelow:o.from,z:10+Object.keys(OVERLAYS).indexOf(k)*2+i,opacity:o.op,bounds:CH_BOUNDS})));
@@ -161,7 +170,7 @@ function focusAt(lat,lon,z){z=z??map.z;const S=256*Math.pow(2,z);map.flyTo(BMap.
 function clearTemp(){if(tempMk){map.removeMarker(tempMk);tempMk=null;}}
 
 /* ---------- Punkte auf der Karte ---------- */
-function markerHTML(p){const k=CATS[p.cat]||CATS.ort;const st=(p.visits||[]).length?" done":p.cat==="gipfel"?" open":"";
+function markerHTML(p){const k=CATS[p.cat]||CATS.ort;const st=(p.visits||[]).length?" done":p.cat==="gipfel"||STAY_CATS.includes(p.cat)?" open":"";
   return `<div class="mk ${p.cat}${st}${selPoint===p.id?" sel":""}" style="background:${catBg(k)};--c:${k.c}">${catSvg(p.cat)}</div>${p.name||p.hoehe?`<div class="mkl" style="--c:${k.c}">${esc(p.name||"")}${p.hoehe?`<b>${fmtN(p.hoehe)}</b>`:""}</div>`:""}`;}
 /* ---------- Zuhause: eigener Punkt (in den Einstellungen, wird mit Drive abgeglichen) ---------- */
 let homeMk=null;
@@ -276,7 +285,7 @@ function showPoint(id,replace){rememberOpen("p",id);const p=S.points.find(x=>x.i
   const pp=map.project(p.lat,p.lon);if(pp.x<40||pp.y<40||pp.x>map.w-40-sheetPadR()||pp.y>map.h-sheetPad()-30){const z=Math.max(map.z,13);const S=256*Math.pow(2,z);map.flyTo(BMap.yLat(BMap.latY(p.lat)+sheetPad()/2/S),BMap.xLon(BMap.lonX(p.lon)+sheetPadR()/2/S),z);}}
 async function pointPanel(id){const p=S.points.find(x=>x.id===id);if(p)rememberOpen("p",id);if(!p)return {title:"Ort",html:`<div class="empty">Nicht gefunden</div>`};
   if(p.hoehe==null&&navigator.onLine){heightAt(p.lat,p.lon).then(h=>{if(h!=null){p.hoehe=h;p.hq="swisstopo";savePoint(p).then(refreshPanel);}});}
-  const k=CATS[p.cat]||CATS.ort;const stay=STAY_CATS.includes(p.cat);const vis=(p.visits||[]).slice().sort((a,b)=>String(b.d).localeCompare(String(a.d)));
+  const k=CATS[p.cat]||CATS.ort;const stay=STAY_CATS.includes(p.cat),rng=RANGE_CATS.includes(p.cat);const vis=(p.visits||[]).slice().sort((a,b)=>String(b.d).localeCompare(String(a.d)));
   const near=S.tours.filter(t=>!t.del&&t.bbox&&p.lat>t.bbox[0]-0.01&&p.lat<t.bbox[2]+0.01&&p.lon>t.bbox[1]-0.01&&p.lon<t.bbox[3]+0.01&&distLine(p.lat,p.lon,t.disp)<150).slice(0,8);
   const ph=p.photos||[];
   const wx=await weatherAt(p.lat,p.lon,p.hoehe).catch(()=>null);const wd=wx&&wx.days.find(d=>d.date===today());
@@ -287,9 +296,10 @@ async function pointPanel(id){const p=S.points.find(x=>x.id===id);if(p)rememberO
     ${(CRIT[p.cat]||[]).filter(([c])=>(p.rate||{})[c]).map(([c,n])=>`<div class="crit"><span class="muted">${n}</span>${starsHTML(p.rate[c],"",1)}</div>`).join("")}
     ${p.note?`<p style="white-space:pre-wrap;margin:8px 0 0">${esc(p.note)}</p>`:""}</div>
    ${ph.length?`<div class="card"><div class="thumbs" id="pThumbs">${ph.map((x,i)=>`<img data-i="${i}" alt="">`).join("")}</div></div>`:""}
-   <div class="card"><h3>${stay?"Aufenthalte":"Besuche"}</h3>${vis.length?vis.map(v=>`<div class="visit"><b style="min-width:92px"${v.d?"":' class="muted" title="Datum unbekannt"'}>${fmtVisit(v.d)}${v.d2&&v.d2!==v.d?` – ${fmtDate(v.d2)}<small class="muted" style="display:block;font-weight:400">${nightsOf(v)===1?"1 Nacht":nightsOf(v)+" Nächte"}</small>`:""}</b><span class="grow">${esc(v.note||"")}${v.tour?` <a href="#" data-tour="${v.tour}">Tour</a>`:""}</span><button class="ib" data-delv="${esc(v.d)}|${esc(v.note||"")}" aria-label="Besuch löschen" style="width:32px;height:32px"><svg style="width:16px;height:16px"><use href="#i-trash"/></svg></button></div>`).join(""):`<div class="muted">Noch keine Besuche eingetragen.</div>`}
-    ${stay?`<div class="vft" style="margin-top:8px"><label><small class="muted">Von</small><input type="date" class="inp" id="vD" value="${today()}" style="width:100%"></label><label><small class="muted">Bis</small><input type="date" class="inp" id="vD2" value="${addDays(today(),1)}" style="width:100%"></label></div>
-    <div class="row" style="margin-top:6px"><input class="inp grow" id="vN" placeholder="kurze Notiz" enterkeyhint="done"><button class="btn" id="vAdd"><svg><use href="#i-plus"/></svg>Aufenthalt</button></div>`
+   <div class="card"><h3>${stay?"Aufenthalte":"Besuche"}${rng&&vis.some(v=>+v.price)?`<span class="grow"></span><small class="muted" style="font-weight:600;text-transform:none;letter-spacing:0">Total CHF ${fmtCHF(vis.reduce((a,v)=>a+(+v.price||0),0))}</small>`:""}</h3>${vis.length?vis.map(v=>`<div class="visit" data-edv="${(p.visits||[]).indexOf(v)}" title="Antippen zum Bearbeiten"><b style="min-width:92px"${v.d?"":' class="muted" title="Datum unbekannt"'}>${v.d&&v.d2&&v.d2!==v.d?fmtRange(v.d,v.d2):fmtVisit(v.d)}${v.d2&&v.d2!==v.d?`<small class="muted" style="display:block;font-weight:400">${nightsOf(v)===1?"1 Nacht":nightsOf(v)+" Nächte"}</small>`:""}</b><span class="grow vtx"><span class="vnote">${esc((v.note||"").split("\n")[0])}${(v.note||"").includes("\n")?" …":""}</span>${v.tour?` <a href="#" data-tour="${v.tour}">Tour</a>`:""}${+v.price||v.rc?`<span class="vmeta">${+v.price?`CHF ${fmtCHF(v.price)}${nightsOf(v)>1?` <small class="muted">(${fmtCHF(v.price/nightsOf(v))}/Nacht)</small>`:""}`:""}${v.rc?`<button class="rcb" data-rc="${esc(v.rc)}" aria-label="Quittung anzeigen"><svg><use href="#i-receipt"/></svg>Quittung</button>`:""}</span>`:""}</span><button class="ib" data-delv="${esc(v.d)}|${esc(v.note||"")}" aria-label="Besuch löschen" style="width:32px;height:32px"><svg style="width:16px;height:16px"><use href="#i-trash"/></svg></button></div>`).join(""):`<div class="muted">Noch keine ${stay?"Aufenthalte":"Besuche"} eingetragen.</div>`}
+    ${rng?`<div class="vft" style="margin-top:8px"><label><small class="muted">Von</small><input type="date" class="inp" id="vD" value="${today()}" style="width:100%"></label><label><small class="muted">Bis</small><input type="date" class="inp" id="vD2" value="${addDays(today(),1)}" style="width:100%"></label></div>
+    <div class="vft" style="margin-top:6px"><label><small class="muted">Preis CHF</small><input type="number" class="inp" id="vP" inputmode="decimal" step="0.05" min="0" placeholder="0.00"></label><label><small class="muted">Quittung</small><button type="button" class="btn rcadd" id="vRc"><svg><use href="#i-receipt"/></svg><span>Foto</span></button></label></div>
+    <div class="row" style="margin-top:6px"><input class="inp grow" id="vN" placeholder="kurze Notiz" enterkeyhint="done"><button class="btn" id="vAdd"><svg><use href="#i-plus"/></svg>${stay?"Aufenthalt":"Besuch"}</button></div>`
     :`<div class="row" style="margin-top:8px"><input type="date" class="inp" id="vD" value="${today()}" style="width:150px"><input class="inp grow" id="vN" placeholder="kurze Notiz" enterkeyhint="done"><button class="btn" id="vAdd"><svg><use href="#i-plus"/></svg>Besuch</button></div>`}${vis.some(v=>!v.d)?"":`<button class="lnk" id="vOld" style="margin-top:6px"><svg><use href="#i-clock"/></svg>Früher schon hier – Datum unbekannt</button>`}</div>
    ${near.length?`<div class="card"><h3>Touren hier</h3>${near.map(t=>`<button class="li" data-tour="${t.id}"><span class="sw" style="background:${ARTS[t.art].c}"></span><span class="t"><b>${esc(t.name)}</b><small>${t.status==="idee"?"Idee":fmtDate(t.date)} · ${fmtKm(t.dist)}</small></span></button>`).join("")}</div>`:""}
    <div class="btns"><button class="btn" id="pEd"><svg><use href="#i-edit"/></svg>Bearbeiten</button><button class="btn" id="pPh"><svg><use href="#i-cam"/></svg>Foto</button>
@@ -302,14 +312,37 @@ async function pointPanel(id){const p=S.points.find(x=>x.id===id);if(p)rememberO
      $("#pPl",P).onclick=()=>{closePanel();startPlan({start:[p.lat,p.lon],pid:p.id});};
      $("#pWx",P).onclick=()=>openPanel(()=>conditionsPanel(p.lat,p.lon,p.hoehe,p.name));if($("#pWxTop",P))$("#pWxTop",P).onclick=$("#pWx",P).onclick;
      $("#pDel",P).onclick=async()=>{if(!confirm(`«${p.name}» löschen? (bleibt 30 Tage im Papierkorb)`))return;p.del=Date.now();await savePoint(p);closePanel();toast("Gelöscht – im Papierkorb");};
+     let newRc=null;const pickRc=cb=>{const f=document.createElement("input");f.type="file";f.accept="image/*";f.onchange=()=>{if(f.files[0])cb(f.files[0]);};f.click();};
+     if($("#vRc",P))$("#vRc",P).onclick=()=>pickRc(x=>{newRc=x;$("#vRc",P).classList.add("on");$("#vRc span",P).textContent="✓ gewählt";});
+     $$("[data-rc]",P).forEach(b=>b.onclick=e=>{e.stopPropagation();showGallery([b.dataset.rc],0);});
      const d2=$("#vD2",P);if(d2){$("#vD",P).addEventListener("change",()=>{const d=$("#vD",P).value;if(d){d2.value=addDays(d,1);d2.dataset.ed="1";}});}
      $("#vAdd",P).onclick=async()=>{const d=$("#vD",P).value;if(!d)return toast("Datum wählen");const v={d,note:$("#vN",P).value.trim()};
        if(d2){const b=d2.value;if(b&&b<d)return toast("«Bis» liegt vor «Von»");if(b)v.d2=b;}
-       p.visits=(p.visits||[]).concat(v);$("#vN",P).value="";$("#vN",P).defaultValue="";$("#vD",P).value=$("#vD",P).defaultValue;if(d2)d2.value=d2.defaultValue;await savePoint(p);toast(d2?"Aufenthalt gespeichert":"Besuch gespeichert");refreshPanel();};
+       if($("#vP",P)){const pr=parseFloat(String($("#vP",P).value).replace(",","."));if(pr>0)v.price=Math.round(pr*100)/100;if(newRc)v.rc=await storePhoto(newRc,p.id);}
+       p.visits=(p.visits||[]).concat(v);$("#vN",P).value="";$("#vN",P).defaultValue="";$("#vD",P).value=$("#vD",P).defaultValue;if(d2)d2.value=d2.defaultValue;newRc=null;await savePoint(p);toast(stay?"Aufenthalt gespeichert":"Besuch gespeichert");refreshPanel();};
      if($("#vOld",P))$("#vOld",P).onclick=async()=>{p.visits=(p.visits||[]).concat({d:"",note:$("#vN",P).value.trim()});$("#vN",P).value="";$("#vN",P).defaultValue="";await savePoint(p);toast("Früherer Besuch gespeichert");refreshPanel();};
      $("#vN",P).onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#vAdd",P).click();}};
      $$("[data-delv]",P).forEach(b=>b.onclick=async()=>{const [d,n]=b.dataset.delv.split("|");if(!confirm(d?"Besuch vom "+fmtDate(d)+" löschen?":"Früheren Besuch (ohne Datum) löschen?"))return;
        const i=p.visits.findIndex(v=>v.d===d&&(v.note||"")===n);if(i>=0)p.visits.splice(i,1);await savePoint(p);refreshPanel();});
+     /* Besuch antippen → direkt bearbeiten (Von, Bis bei Hütten/Camping/Stellplätzen, Notiz) */
+     $$("[data-edv]",P).forEach(row=>row.addEventListener("click",e=>{if(e.target.closest("button,a,input")||row.classList.contains("ed"))return;const v=p.visits[+row.dataset.edv];if(!v)return;
+       row.classList.add("ed");row.innerHTML=`<div class="vedit">${rng?`<div class="vft"><label><small class="muted">Von</small><input type="date" class="inp" data-e="d" value="${esc(v.d||"")}"></label><label><small class="muted">Bis</small><input type="date" class="inp" data-e="d2" value="${esc(v.d2||"")}"></label></div>`
+         :`<label><small class="muted">Datum</small><input type="date" class="inp" data-e="d" value="${esc(v.d||"")}"></label>`}
+         ${rng?`<div class="vft"><label><small class="muted">Preis CHF</small><input type="number" class="inp" data-e="price" inputmode="decimal" step="0.05" min="0" value="${+v.price?v.price:""}"></label><label><small class="muted">Quittung</small><button type="button" class="btn rcadd${v.rc?" on":""}" data-e="rc"><svg><use href="#i-receipt"/></svg><span>${v.rc?"ersetzen":"Foto"}</span></button></label></div>${v.rc?`<button type="button" class="lnk" data-e="rcdel">Quittung entfernen</button>`:""}`:""}
+         <textarea class="inp" data-e="note" rows="3" placeholder="Notiz">${esc(v.note||"")}</textarea>
+         <div class="btns"><button class="btn pri" data-e="ok"><svg><use href="#i-check"/></svg>Speichern</button><button class="btn" data-e="x">Abbrechen</button></div>
+         ${v.d?"":`<small class="muted">Datum leer lassen = «früher, Datum unbekannt»</small>`}</div>`;
+       const q=k=>row.querySelector(`[data-e="${k}"]`),d2=q("d2");if(d2)q("d").addEventListener("change",()=>{const d=q("d").value;if(d&&(!d2.value||d2.value<=d))d2.value=addDays(d,1);});
+       let eRc=null,rcDel=false;if(q("rc"))q("rc").onclick=ev=>{ev.stopPropagation();pickRc(x=>{eRc=x;q("rc").classList.add("on");q("rc").querySelector("span").textContent="✓ gewählt";});};
+       if(q("rcdel"))q("rcdel").onclick=ev=>{ev.stopPropagation();rcDel=true;q("rcdel").textContent="wird beim Speichern entfernt";q("rc").classList.remove("on");};
+       q("x").onclick=ev=>{ev.stopPropagation();refreshPanel();};
+       q("ok").onclick=async ev=>{ev.stopPropagation();const d=q("d").value,b=d2?d2.value:"";if(b&&!d)return toast("Für «Bis» zuerst «Von» setzen");if(b&&b<d)return toast("«Bis» liegt vor «Von»");
+         v.d=d;if(b)v.d2=b;else delete v.d2;v.note=q("note").value.trim();
+         if(q("price")){const pr=parseFloat(String(q("price").value).replace(",","."));if(pr>0)v.price=Math.round(pr*100)/100;else delete v.price;}
+         if(rcDel&&!eRc){if(v.rc)await del("photos",v.rc).catch(()=>{});delete v.rc;}
+         if(eRc){const old=v.rc;v.rc=await storePhoto(eRc,p.id);if(old)await del("photos",old).catch(()=>{});}
+         await savePoint(p);toast("Geändert");refreshPanel();};
+       q("d").focus();}));
      $$("[data-tour]",P).forEach(b=>b.onclick=e=>{e.preventDefault();showTour(b.dataset.tour);});}};}
 
 /* ---------- Orte-Liste ---------- */

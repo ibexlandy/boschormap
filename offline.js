@@ -13,7 +13,10 @@ function polyTest(poly,z){const n=1<<z;const P=poly.map(q=>[BMap.lonX(q[1])*n,BM
   return (x,y)=>{const cx=x+.5,cy=y+.5;let ins=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const [xi,yi]=P[i],[xj,yj]=P[j];
     if(((yi>cy)!==(yj>cy))&&cx<(xj-xi)*(cy-yi)/(yj-yi)+xi)ins=!ins;
     const dx=xj-xi,dy=yj-yi,L=dx*dx+dy*dy;let t=L?((cx-xi)*dx+(cy-yi)*dy)/L:0;t=t<0?0:t>1?1:t;const ex=xi+t*dx-cx,ey=yi+t*dy-cy;if(ex*ex+ey*ey<=R2)return true;}return ins;};}
-function* zoomTiles(r,z){const [x0,x1,y0,y1]=tileRange(r.bbox,z);const f=r.poly&&r.poly.length>2?polyTest(r.poly,z):null;
+/* Streifen entlang einer Route: Kachel gehört dazu, wenn ihre Mitte näher als buf Meter (+ halbe Kachel) an der Linie liegt */
+function lineTest(line,z,buf){const n=1<<z;const P=line.map(q=>[BMap.lonX(q[1])*n,BMap.latY(q[0])*n]);const mpt=40075016*Math.cos(line[0][0]*RAD)/n,R=buf/mpt+0.71,R2=R*R;
+  return (x,y)=>{const cx=x+.5,cy=y+.5;for(let i=1;i<P.length;i++){const [xi,yi]=P[i-1],[xj,yj]=P[i];const dx=xj-xi,dy=yj-yi,L=dx*dx+dy*dy;let t=L?((cx-xi)*dx+(cy-yi)*dy)/L:0;t=t<0?0:t>1?1:t;const ex=xi+t*dx-cx,ey=yi+t*dy-cy;if(ex*ex+ey*ey<=R2)return true;}return false;};}
+function* zoomTiles(r,z){const [x0,x1,y0,y1]=tileRange(r.bbox,z);const f=r.line&&r.line.length>1?lineTest(r.line,z,r.buf||800):r.poly&&r.poly.length>2?polyTest(r.poly,z):null;
   for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)if(!f||f(x,y))yield [x,y];}
 function zoomCount(r,z){if(!(r.poly&&r.poly.length>2)){const [x0,x1,y0,y1]=tileRange(r.bbox,z);return (x1-x0+1)*(y1-y0+1);}let c=0;for(const _ of zoomTiles(r,z))c++;return c;}
 function regionCount(r){let n=0,kb=0;const zc={};for(const L of regionLayers(r))for(let z=L.min||ZMIN_OFF;z<=L.max;z++){const c=zc[z]??(zc[z]=zoomCount(r,z));n+=c;kb+=c*(z<12?L.kb*0.8:L.kb);}return {n,mb:kb/1024};}
@@ -21,7 +24,7 @@ function* regionKeys(r){for(const L of regionLayers(r))for(let z=L.min||ZMIN_OFF
   yield {k:`${L.id}/${z}/${x}/${y}`,u:layerUrl(L.id,L.f).replace("{z}",z).replace("{x}",x).replace("{y}",y)};}
 function polyBBox(P){return [Math.min(...P.map(q=>q[0])),Math.min(...P.map(q=>q[1])),Math.max(...P.map(q=>q[0])),Math.max(...P.map(q=>q[1]))];}
 function polyKm2(P){const la=P.reduce((a,q)=>a+q[0],0)/P.length,kx=111.32*Math.cos(la*RAD),ky=110.57;let A=0;for(let i=0,j=P.length-1;i<P.length;j=i++)A+=(P[j][1]*kx)*(P[i][0]*ky)-(P[i][1]*kx)*(P[j][0]*ky);return Math.abs(A)/2;}
-const regionKm2=r=>r.poly&&r.poly.length>2?polyKm2(r.poly):areaKm2(r.bbox);
+const regionKm2=r=>r.line&&r.line.length>1?r.line.reduce((a,q,i)=>i?a+distM(r.line[i-1][0],r.line[i-1][1],q[0],q[1]):0,0)/1000*2*(r.buf||800)/1000:r.poly&&r.poly.length>2?polyKm2(r.poly):areaKm2(r.bbox);
 const areaKm2=b=>distM(b[0],b[1],b[0],b[3])/1000*distM(b[0],b[1],b[2],b[1])/1000;
 
 /* ---------- Liste der Regionen und Download-Warteschlange ---------- */
@@ -117,7 +120,7 @@ async function pumpQueue(){if(dl)return;const T=await tdb();const R=(await getAl
   const r=R[0];dl={id:r.id,stop:false};r.state="run";await put("regions",r,T);updPill(r);refreshRegionsPanel();
   try{await downloadRegion(r,T);if(!dl.stop&&!r.noNames){r.state="names";await put("regions",r,T);refreshRegionsPanel();await downloadNames(r,T);if(!dl.stop&&((r.bases||[]).includes("winter")||(r.ovs||[]).includes("ski")))await skiPrefetch(r.bbox);}
     r.state=dl.stop?"paused":"done";}catch(e){console.warn(e);r.state="err";r.errMsg=e.message;toast("Download unterbrochen: "+e.message,5000);}
-  await put("regions",r,T);dl=null;refreshRegionsPanel();updPill();if(r.state==="done")toast(`«${r.name}» ist offline verfügbar`,4000);pumpQueue();}
+  await put("regions",r,T);dl=null;refreshRegionsPanel();updPill();offIndSoon();if(r.state==="done")toast(`«${r.name}» ist offline verfügbar`,4000);pumpQueue();}
 function refreshRegionsPanel(){if(nav.length&&nav[nav.length-1].fn===regionsPanel)refreshPanel();}
 const DL_CONC=12,DL_CHUNK=240;
 async function downloadRegion(r,T){const keys=[...regionKeys(r)];r.total=keys.length;let done=0,bytes=0,fail=0,last=0;const b0=r.bytes||0;
@@ -362,3 +365,46 @@ async function condCenterPanel(){const s=await metaGet("slf",null),w=await metaG
 async function bootOffline(){bootPlanEvents();try{const T=await tdb();const R=await getAll("regions",T);for(const r of R)if(r.state==="run"||r.state==="names"){r.state="paused";await put("regions",r,T);}
     if(R.some(r=>r.state==="paused"||r.state==="err"||r.state==="wait"))setTimeout(()=>toast("Ein Offline-Download ist angehalten – unter Mehr › Offline-Regionen fortsetzen",5000),2500);}catch(e){}
   const hT=(await metaGet("wxh",null)||{}).t||0;const t=Math.min(+ls("condT")||0,hT);if(ls("autocond")!=="0"&&navigator.onLine&&Date.now()-t>6*3600e3)setTimeout(()=>{if(navigator.onLine)fetchConditions(true).catch(()=>{});},4000);}
+
+/* Zeichen oben neben der Zoomstufe: ist der sichtbare Kartenausschnitt (aktuelle Karte, aktuelle Kachel-Zoomstufe) offline gespeichert? */
+let offIndT=0,offIndS=null;
+function offIndSoon(){clearTimeout(offIndT);offIndT=setTimeout(offIndUpdate,280);}
+async function offIndUpdate(){const el=$("#offInd");if(!el||!baseLayer||!baseLayer.need||!baseLayer.need.size)return;const b=BASES[viewPrefs().base||"lk"]||BASES.lk;
+  const keys=[...baseLayer.need].map(k=>b.id+"/"+k);let have=0;
+  try{const T=await tdb();have=await new Promise(res=>{const tx=T.transaction("tiles"),st=tx.objectStore("tiles");let n=0;for(const k of keys){const q=st.getKey(k);q.onsuccess=()=>{if(q.result!==undefined)n++;};}tx.oncomplete=()=>res(n);tx.onerror=()=>res(n);});}catch(e){}
+  const st=have===keys.length?"ok":have?"part":"no",pc=Math.round(100*have/keys.length);offIndS={st,pc,z:+[...baseLayer.need][0].split("/")[0],map:b.n};
+  el.hidden=false;el.className="oi "+st;el.innerHTML=`<svg><use href="#i-${st==="no"?"dlx":"dl"}"/></svg>`;
+  el.setAttribute("aria-label",st==="ok"?"Dieser Ausschnitt ist offline gespeichert":st==="part"?`Dieser Ausschnitt ist zu ${pc} % offline gespeichert`:"Dieser Ausschnitt ist nicht offline gespeichert");}
+function offIndTap(){const s=offIndS;if(!s)return;const t=s.st==="ok"?`Offline gespeichert: ${s.map}, dieser Ausschnitt in der aktuellen Zoomstufe.`:s.st==="part"?`Teilweise offline (${s.pc} %): ${s.map}, aktuelle Zoomstufe. Rest nur mit Netz.`:`Nicht offline gespeichert (${s.map}, aktuelle Zoomstufe). Unter Mehr › Offline-Regionen speichern.`;toast(t,4200);}
+
+/* ---------- Tour: bereit für unterwegs? Karte entlang der Route, Wetter, Tagesverlauf, Bulletin ---------- */
+function thinLine(line,minM){const out=[line[0]];for(const q of line){const l=out[out.length-1];if(distM(l[0],l[1],q[0],q[1])>=minM)out.push(q);}const e=line[line.length-1];if(out[out.length-1]!==e)out.push(e);return out.map(q=>[q[0],q[1]]);}
+function tourRegion(t,line){const L=thinLine(line,line.length>2000?80:40),a=ARTS[t.art]||{},pad=0.012;
+  const bb=[Math.min(...L.map(q=>q[0]))-pad,Math.min(...L.map(q=>q[1]))-pad*1.5,Math.max(...L.map(q=>q[0]))+pad,Math.max(...L.map(q=>q[1]))+pad*1.5];
+  return {name:"Tour: "+t.name,tour:t.id,line:L,buf:800,bbox:bb,bases:a.ski?["lk","winter"]:["lk"],ovs:a.ski?["hang"]:[],zmax:17,noNames:true};}
+async function tilesHave(keys){const T=await tdb();return new Promise(res=>{const tx=T.transaction("tiles"),st=tx.objectStore("tiles");let n=0;for(const k of keys){const q=st.getKey(k);q.onsuccess=()=>{if(q.result!==undefined)n++;};}tx.oncomplete=()=>res(n);tx.onerror=()=>res(n);});}
+async function tourReady(t){const line=await tourLine(t.id);if(!line||line.length<2)return null;const a=ARTS[t.art]||{},out={};
+  const r=tourRegion(t,line),keys=[...regionKeys(r)].map(k=>k.k),have=await tilesHave(keys);out.map={r,n:keys.length,have,mb:regionCount(r).mb*(1-have/keys.length),ok:have===keys.length};
+  const prof=t.prof&&t.prof.length?t.prof:profFromLine(line);const top=prof.length&&prof[0].lat!=null?prof.reduce((m,p)=>p.h>m.h?p:m,prof[0]):(()=>{let m=line[0];for(const q of line)if((q[2]||0)>(m[2]||0))m=q;return {lat:m[0],lon:m[1],h:m[2]};})();out.top=top;
+  const age=x=>x?Date.now()-x:1e15,wx=await metaGet("wx",null),w=await weatherAt(top.lat,top.lon,top.h).catch(()=>null);
+  out.wx={t:wx&&wx.t,ok:!!(w&&w.days.some(d=>d.date===today()))&&age(wx&&wx.t)<12*3600e3};
+  const meta=await getWxMeta(),pt=meta&&wxhPointFor(meta,top.lat,top.lon,top.h),H=await wxhGet(),hh=pt&&H&&H.pts?H.pts[pt[0]]:null;
+  out.hour={pt,t:H&&H.t,ok:!!(hh&&wxhDay(hh,today()))&&age(H&&H.t)<24*3600e3};
+  if(!a.bike){const sl=await metaGet("slf",null);out.bul={t:sl&&sl.t,ok:!!sl&&age(sl.t)<24*3600e3};}
+  out.ok=out.map.ok&&out.wx.ok&&out.hour.ok&&(!out.bul||out.bul.ok);return out;}
+async function tourReadyPanel(id){const t=S.tours.find(x=>x.id===id);if(!t)return {title:"Bereit für unterwegs?",html:""};const R=await tourReady(t);
+  const T="Bereit für unterwegs?",ic=`<svg><use href="#i-dl"/></svg>`;if(!R)return {title:T,icon:ic,html:`<div class="note">Für diese Tour ist keine Linie gespeichert.</div>`};
+  const row=(ok,h,tx)=>`<div class="q rdy ${ok?"ok":"no"}"><svg><use href="#i-${ok?"check":"warn"}"/></svg><span class="grow"><b>${h}</b><br><small class="muted">${tx}</small></span></div>`,st=x=>x?"Stand "+fmtDT(x):"noch nicht gespeichert";
+  const m=R.map,miss=!R.ok;
+  return {title:T,icon:ic,html:`<div class="card"><h3>${esc(t.name)}</h3>
+    ${row(m.ok,"Karte entlang der Route",m.ok?`${(t.art&&ARTS[t.art]&&ARTS[t.art].ski)?"Landeskarte, Winterkarte und Hangneigung":"Landeskarte"} bis Zoom 17, 800 m beidseits – vollständig offline`:`${Math.round(100*m.have/m.n)} % offline – es fehlen ${fmtN(m.n-m.have)} Kacheln (ca. ${m.mb<1?"< 1":Math.round(m.mb)} MB)`)}
+    ${row(R.wx.ok,"Wetterprognose",R.wx.ok?st(R.wx.t):R.wx.t?`${st(R.wx.t)} – älter als 12 Stunden`:"noch nicht gespeichert")}
+    ${row(R.hour.ok,"Tagesverlauf (stündlich)",R.hour.ok?`für den höchsten Punkt, ${st(R.hour.t)}`:R.hour.pt?"für den höchsten Punkt fehlt":"kein Prognosepunkt in der Nähe")}
+    ${R.bul?row(R.bul.ok,"Lawinenbulletin",R.bul.ok?st(R.bul.t):R.bul.t?`${st(R.bul.t)} – älter als 24 Stunden`:"noch nicht gespeichert"):""}
+    ${miss?(navigator.onLine?`<button class="btn pri full" id="rdyGo" style="margin-top:10px"><svg><use href="#i-dl"/></svg>Fehlendes jetzt laden</button>`:`<div class="note" style="margin-top:8px">Zum Laden wird Netz gebraucht.</div>`):`<div class="note ok" style="margin-top:8px">Alles bereit – die Tour funktioniert auch ohne Netz.</div>`}</div>
+    <p class="muted small">Die Karte wird als Offline-Region «Tour: ${esc(t.name)}» gespeichert und erscheint unter Mehr › Offline-Regionen.</p>`,
+   after(P){const b=$("#rdyGo",P);if(b)b.onclick=async()=>{b.disabled=true;
+     if(!m.ok){const Tt=await tdb();const old=(await getAll("regions",Tt)).find(x=>x.tour===t.id);const r=Object.assign(old||{id:uid(),created:Date.now(),done:0,bytes:0},m.r,{state:"wait"});r.total=regionCount(r).n;await put("regions",r,Tt);pumpQueue();}
+     if(!R.wx.ok||(R.bul&&!R.bul.ok))await fetchConditions(true).catch(()=>{});
+     else if(!R.hour.ok&&R.hour.pt){try{progress("Tagesverlauf laden",0,0,"MeteoSchweiz");await fetchHourly([R.hour.pt]);}catch(e){toast("Tagesverlauf: "+e.message,4000);}finally{progressDone();}}
+     toast(m.ok?"Wetter aktualisiert":"Karte wird im Hintergrund geladen – Fortschritt oben",3500);refreshPanel();};}};}

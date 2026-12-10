@@ -1,4 +1,4 @@
-BoschorMap – v8.4 (privates Projekt)
+BoschorMap – v9.0 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,17 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v9.0
+- Freie und offizielle Stellplätze sowie Camping ohne Aufenthalt werden wie offene Gipfel als «noch nicht besucht» dargestellt: blass mit gestricheltem Rand. Mit Aufenthalt: grüner Ring mit Haken.
+- Fenster unten lässt sich jetzt am Griff oder an der Titelzeile ziehen: nach oben = gross, nach unten = klein, aus klein weiter nach unten = schliessen. Antippen des Griffs wechselt wie bisher.
+- Aufenthalte und Besuche bei Hütten, Camping und Stellplätzen: Preis (CHF) und Foto der Quittung erfassen. In der Liste steht der Preis (bei mehreren Nächten auch pro Nacht), «Quittung» öffnet das Foto, oben das Total. Quittungen werden mit Google Drive abgeglichen und sind in der Sicherung enthalten.
+- Notizen bei Besuchen: in der Liste nur die erste Zeile; antippen zeigt und bearbeitet den ganzen Text (mehrzeilig).
+- Neues Zeichen oben neben der Zoomstufe: grün = dieser Kartenausschnitt ist offline gespeichert, gelb = teilweise, grau durchgestrichen = nicht. Antippen erklärt es.
+- Tour › «Offline bereit?»: prüft Karte entlang der Route (800 m beidseits, bis Zoom 17; bei Skitouren auch Winterkarte und Hangneigung), Wetterprognose, Tagesverlauf und Lawinenbulletin (nicht bei Velo). «Fehlendes jetzt laden» holt nur, was fehlt; die Karte kommt als Offline-Region «Tour: …».
+- Datum und Uhrzeit überall zweistellig (z. B. 06.12.2026 07:05).
+- Besuche und Aufenthalte bearbeiten: Eintrag antippen → Datum (bei Hütten, Camping, Stellplätzen «Von» und «Bis») und Notiz ändern. So lässt sich bei bisherigen Hüttenbesuchen nachträglich ein «Bis» setzen.
+- Hütten: Besuche ebenfalls mit «Von» und «Bis» (Bis springt auf den Tag danach). Für einen Tagesbesuch ohne Übernachtung «Bis» gleich wie «Von» setzen – dann steht nur ein Datum.
 
 NEU IN v8.4
 - Zuhause: Wettersymbol von heute oben im Titel, antippen öffnet die Prognose.

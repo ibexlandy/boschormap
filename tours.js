@@ -133,6 +133,7 @@ async function tourPanel(id){const t=S.tours.find(x=>x.id===id);if(t&&!t.del)rem
     <button class="btn" id="tGpx"><svg><use href="#i-down"/></svg>GPX</button>
     <button class="btn" id="tCond"><svg><use href="#i-${winter?"snow":"sun"}"/></svg>${winter?"Bulletin & Wetter":"Wetter"}</button>
     <button class="btn" id="tUw"><svg><use href="#i-locate"/></svg>Unterwegs</button>
+    <button class="btn" id="tRdy"><svg><use href="#i-dl"/></svg>Offline bereit?</button>
     <button class="btn" id="tChk"><svg><use href="#i-check"/></svg>Checkliste</button>
     ${hasRaw?`<button class="btn" id="tRaw">Original-Track</button>`:""}
     ${t.status==="gemacht"&&t.src==="gpx"?`<button class="btn" id="tMrg"><svg><use href="#i-route"/></svg>Zusammenführen</button>`:""}
@@ -149,7 +150,7 @@ async function tourPanel(id){const t=S.tours.find(x=>x.id===id);if(t&&!t.del)rem
      $("#tGpx",P).onclick=async()=>{const L=await tourLine(t.id);if(!L)return toast("Linie fehlt (noch nicht abgeglichen?)");
        const wp=along.map(x=>({lat:x.p.lat,lon:x.p.lon,ele:x.p.hoehe,name:x.p.name}));download(`${fileSafe(t.name)}.gpx`,toGPX(t.name,L,wp),"application/gpx+xml");};
      $("#tCond",P).onclick=()=>{const top=prof.length?prof.reduce((m,p)=>p.h>m.h?p:m,prof[0]):null;const c=top||{lat:(t.bbox[0]+t.bbox[2])/2,lon:(t.bbox[1]+t.bbox[3])/2,h:t.emax};openPanel(()=>conditionsPanel(c.lat,c.lon,c.h,t.name,{noBul:!!(ARTS[t.art]||{}).bike}));};if($("#tWxTop",P))$("#tWxTop",P).onclick=$("#tCond",P).onclick;
-     $("#tChk",P).onclick=()=>openPanel(()=>checklistPanel(t.art));$("#tUw",P).onclick=()=>startUnterwegs(t.id);
+     $("#tChk",P).onclick=()=>openPanel(()=>checklistPanel(t.art));$("#tUw",P).onclick=()=>startUnterwegs(t.id);$("#tRdy",P).onclick=()=>openPanel(()=>tourReadyPanel(t.id));
      const rw=$("#tRaw",P);if(rw)rw.onclick=async()=>{const r=await getOne("raw",t.id);const g=parseGPX(r.gpx);S._selLine=g.pts.map(p=>[p[0],p[1]]);map.render();
        const st=trackStats(g.pts,g.pts.some(p=>p[3]));toast(`Original: ${fmtKm(st.dist)}, ↑${fmtN(st.up)} m, ${fmtDur(st.moving)} in Bewegung`,5000);};
      const mg=$("#tMrg",P);if(mg)mg.onclick=()=>openPanel(()=>mergePanel(t));

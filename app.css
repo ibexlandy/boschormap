@@ -202,3 +202,16 @@ button.q.gb{width:100%;background:none;border:0;text-align:left;font:inherit;col
 .flt span{display:flex;flex-direction:column;font-size:13.5px;font-weight:600;line-height:1.2}.flt small{font-weight:400;color:var(--muted,#6b7785);font-size:12px}
 .ic.cat.k-camp svg{width:18px;height:18px}.flt .ic.cat.k-camp svg{width:16px;height:16px}.clu.k-camp svg{width:17px;height:17px}
 .vft{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vft label{display:flex;flex-direction:column;gap:2px;min-width:0}.vft .inp{min-width:0}
+.visit[data-edv]{cursor:pointer;border-radius:10px}.visit[data-edv]:not(.ed):active{background:rgba(36,80,122,.07)}.visit.ed{display:block}.vedit{display:grid;gap:8px;padding:6px 0 4px}.vedit label{display:flex;flex-direction:column;gap:2px}.vedit .btns{margin:0}
+.vtx{display:flex;flex-direction:column;gap:3px;min-width:0}.vnote{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vmeta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:600}
+.rcb{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--li);background:#fff;border-radius:8px;padding:2px 7px;font:inherit;font-size:12px;font-weight:600;color:var(--nacht)}.rcb svg{width:14px;height:14px}
+.btn.rcadd{width:100%;justify-content:center}.btn.rcadd.on{border-color:#2e7d32;color:#2e7d32}
+.vedit textarea{resize:vertical;min-height:64px;font:inherit}
+#offInd{border:0;background:rgba(255,255,255,.12);border-radius:6px;margin-left:4px;padding:2px 4px;display:inline-grid;place-items:center;color:#cfe0ee}#offInd[hidden]{display:none}
+#offInd svg{width:15px;height:15px;stroke-width:2.2}#offInd.ok{color:#7ee09a;background:rgba(92,192,122,.2)}#offInd.part{color:#ffd166;background:rgba(240,180,41,.2)}#offInd.no{color:rgba(207,224,238,.55)}
+.q.rdy svg{width:20px;height:20px;flex:none}.q.rdy.ok svg{color:#2e7d32}.q.rdy.no svg{color:#c77700}.note.ok{background:#e8f5e9;color:#1f5e2c}
+.visit[data-edv]>b{white-space:nowrap;flex:none}.visit[data-edv]>.vtx{flex:1 1 0}
+#sheet.canhalf .ph{touch-action:none;cursor:grab}.grab{cursor:grab}
+/* noch nicht besucht: Stellplätze/Camping – Symbole sind weiss, darum farbig bleiben, aber blass mit gestricheltem Rand */
+.mk.open.wild,.mk.open.stell,.mk.open.camp{background:color-mix(in srgb,var(--c) 58%,#fff)!important;color:#fff;border:2px dashed #fff;box-shadow:0 0 0 1.5px var(--c),0 2px 6px rgba(10,25,40,.3)}
