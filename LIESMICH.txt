@@ -1,4 +1,4 @@
-BoschorMap – v10.0 (privates Projekt)
+BoschorMap – v10.1 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,11 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v10.1
+- Routenprüfung: Nach der Prüfung ist die Route direkt eingefärbt – alle steilen Abschnitte nach Risiko (rot = hoch, orange = erhöht, gelb = gering) und Schutzgebiete, ohne jeden einzeln anzuklicken. «Zeigen» zoomt hin und hebt den Abschnitt hervor. Kurze Unterbrüche (bis ca. 60 m) zählen nicht mehr als neuer Abschnitt – weniger, aber aussagekräftigere Abschnitte.
+- Einstellungen › Zuhause: keine direkten Knöpfe «Kartenmitte/Standort als Zuhause» mehr (versehentliches Überschreiben). Zuhause setzen oder ändern: lange auf die Karte drücken › «Als Zuhause» bzw. «Zuhause hierher». Neu «Auf der Karte zeigen».
+- Foto-Grossansicht: Zähler (z. B. «7 / 7») oben in der Mitte – lag vorher unter dem Papierkorb.
 
 NEU IN v10.0
 - Im Hintergrund aktualisieren (Android, installierte App): Lawinenbulletin und Wetterprognose werden auch geladen, wenn die App geschlossen ist – Android bestimmt den Zeitpunkt (etwa alle 6–12 Stunden, mit Netz). Status unter Mehr › Lawinenbulletin & Wetter. Ausschalten mit «Automatisch aktualisieren».

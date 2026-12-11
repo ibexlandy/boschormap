@@ -510,11 +510,10 @@ function infoPanel(){return {title:"Quellen und Hinweise",html:`<div class="card
    <div class="note">Bulletin und Wetter in der App sind eine Hilfe für unterwegs. Massgebend sind immer die aktuellen Angaben von SLF und MeteoSchweiz sowie die eigene Beurteilung vor Ort.</div>`};}
 function settingsPanel(){const h=S.settings.home;return {title:"Einstellungen",html:`
   <div class="card"><h3>Zuhause</h3><p class="muted">Für «Ideen»: Entfernung der Tourideen ab zu Hause.</p><div class="muted">${h?`${esc(h.name||"gesetzt")} (${h.lat.toFixed(4)}, ${h.lon.toFixed(4)})`:"noch nicht gesetzt"}</div>
-   <div class="btns" style="margin-top:8px"><button class="btn" id="sHomeMap">Kartenmitte als Zuhause</button>${S.me?`<button class="btn" id="sHomeMe">Standort als Zuhause</button>`:""}</div></div>
+   <p class="muted small" style="margin:8px 0 0">${h?"Ändern":"Setzen"}: lange auf die Karte drücken, Punkt bei Bedarf verschieben, dann «${h?"Zuhause hierher":"Als Zuhause"}».${h?` <button class="lnk" id="sHomeGo">Auf der Karte zeigen</button>`:""}</p></div>
   <div class="card"><h3>Speicher</h3><div id="sStor" class="muted">wird berechnet …</div><div class="btns" style="margin-top:8px"><button class="btn" id="sPersist">Dauerhaft speichern anfragen</button></div></div>
   <div class="card"><h3>App-Version</h3><p>BoschorMap v${APP_VERSION}</p><button class="btn" id="sUpd"><svg><use href="#i-sync"/></svg>Nach Update suchen</button></div>`,
-  async after(P){$("#sHomeMap",P).onclick=async()=>{const c=map.getCenter();S.settings.home={lat:c.lat,lon:c.lon,name:"Kartenmitte"};await saveSettings();drawHome();refreshPanel();};
-    const hm=$("#sHomeMe",P);if(hm)hm.onclick=async()=>{S.settings.home={lat:S.me.lat,lon:S.me.lon,name:"Standort"};await saveSettings();drawHome();refreshPanel();};
+  async after(P){const hg=$("#sHomeGo",P);if(hg)hg.onclick=()=>{const h=S.settings.home;closePanel();map.flyTo(h.lat,h.lon,Math.max(map.z,14));setTimeout(()=>openPanel(homePanel,{half:true}),500);};
     $("#sPersist",P).onclick=async()=>{const ok=navigator.storage&&navigator.storage.persist?await navigator.storage.persist():false;toast(ok?"Speicher wird dauerhaft behalten":"Der Browser hat abgelehnt – bei installierter App meist automatisch");refreshPanel();};
     $("#sUpd",P).onclick=checkUpdate;
     try{const e=await navigator.storage.estimate();const per=navigator.storage.persisted?await navigator.storage.persisted():false;

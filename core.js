@@ -8,7 +8,7 @@ addEventListener("error",e=>logErr("Skript",(e.message||"")+(e.filename?` (${e.f
 addEventListener("unhandledrejection",e=>{const r=e.reason;logErr("Ablauf",r&&(r.message||r.name)?(r.name&&r.name!=="Error"?r.name+": ":"")+(r.message||""):String(r));});
 {const w=console.warn.bind(console),er=console.error.bind(console),f=a=>a.map(x=>x&&x.message?x.message:typeof x==="object"?JSON.stringify(x):String(x)).join(" ");
   console.warn=(...a)=>{logErr("Warnung",f(a));w(...a);};console.error=(...a)=>{logErr("Fehler",f(a));er(...a);};}
-const APP_VERSION="10.0";
+const APP_VERSION="10.1";
 const LSP="bm_";            /* eigenes localStorage-Präfix – getrennt von IbexMap auf derselben Herkunft */
 const DBN="boschormap",TDBN="boschormap-tiles";
 
