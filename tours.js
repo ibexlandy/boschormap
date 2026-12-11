@@ -72,7 +72,7 @@ async function doImport(items){const added=[],skipped=[];
     ${ideas.length?`<div class="card"><h3>Geplante Idee gemacht?</h3>${ideas.map((x,i)=>`<label class="chk"><input type="checkbox" data-i="${i}" checked><span>Idee <b>${esc(x.idea.name)}</b> gehört zu <b>${esc(x.t.name)}</b> – Idee als erledigt übernehmen</span></label>`).join("")}</div>`:""}
     <button class="btn pri full" id="sOk"><svg><use href="#i-check"/></svg>Übernehmen</button><button class="btn full" id="sNo" style="margin-top:8px">Nichts eintragen</button>`,
     after(P){$("#sNo",P).onclick=()=>{closePanel();finish();};
-      $("#sOk",P).onclick=async()=>{for(const c of $$("[data-s]",P))if(c.checked){const s=sug[+c.dataset.s];s.p.visits=(s.p.visits||[]).concat({d:s.t.date,note:"",tour:s.t.id});await savePoint(s.p);}
+      $("#sOk",P).onclick=async()=>{for(const c of $$("[data-s]",P))if(c.checked){const s=sug[+c.dataset.s];s.p.visits=(s.p.visits||[]).concat({id:uid(),m:Date.now(),d:s.t.date,note:"",tour:s.t.id});await savePoint(s.p);}
         for(const c of $$("[data-i]",P))if(c.checked){const x=ideas[+c.dataset.i];const t=x.t;if(/^\S+ \d+\.\d+\.\d{4}$/.test(t.name)||!t.name)t.name=x.idea.name;
           t.fromIdea=x.idea.id;if(!t.diff)t.diff=x.idea.diff||"";if(!t.note)t.note=x.idea.note||"";t.rate=Object.assign({},x.idea.rate||{},t.rate);await saveTour(t);x.idea.del=Date.now();await saveTour(x.idea);}
         closePanel();finish();};}}));}
@@ -140,7 +140,7 @@ async function tourPanel(id){const t=S.tours.find(x=>x.id===id);if(t&&!t.del)rem
     <button class="btn red" id="tDel"><svg><use href="#i-trash"/></svg>Löschen</button></div>`,
    async after(P){bindDiff(P);P.addEventListener("stars",async e=>{const k=e.target.dataset.stars;t.rate=Object.assign({},t.rate||{});t.rate[k]=e.detail;await saveTour(t);});
      if(prof.length>1){const top=prof.reduce((m,p)=>p.h>m.h?p:m,prof[0]);const b=winter?await bulletinAt(top.lat,top.lon):null;const band=b&&b.critLow!=null?[b.critLow,b.critHigh]:null;
-       const si=slopeInfo(prof,t.prof?60:100);bindSteep(P,prof,si);bindCheckCard(P,tourCheckKey(t),async()=>({prof,line:(await tourLine(t.id)||[]).map(p=>[p[0],p[1]]),winter:!!ARTS[t.art].ski}));drawProfile($("#tProf",P),prof,{band,slope:si,info:$("#tProfI",P),marks:tourPhotoMarks(t),onMark:i=>openTourPhoto(t,i)});}
+       const si=slopeInfo(prof,t.prof?60:100);bindSteep(P,prof,si);bindCheckCard(P,tourCheckKey(t),async()=>({prof,line:(await tourLine(t.id)||[]).map(p=>[p[0],p[1]]),winter:!!ARTS[t.art].ski}));drawProfile($("#tProf",P),prof,{band,slope:si,terrain:(checkMem.get(tourCheckKey(t))||{}).steep,info:$("#tProfI",P),marks:tourPhotoMarks(t),onMark:i=>openTourPhoto(t,i)});}
      bindTourPhotoCard(P,t);
      $("#tEd",P).onclick=()=>openPanel(()=>editTourPanel(t));if($("#tPace",P))$("#tPace",P).onchange=async e=>{if(e.target.checked)delete t.noPace;else t.noPace=true;await saveTour(t);toast(e.target.checked?"Zählt wieder fürs persönliche Tempo":"Wird fürs persönliche Tempo nicht mehr berücksichtigt");};
      const re=$("#tRe",P);if(re)re.onclick=()=>{closePanel();startPlan({edit:t.id});};
@@ -178,6 +178,8 @@ function drawProfile(cv,prof,o){o=o||{};if(!cv||prof.length<2)return;const dpr=M
     const ks=[1,2,5,10,20,50].find(s=>D/1000/s<=6)||50;for(let k=0;k<=D/1000;k+=ks){c.fillText(k+" km",X(k*1000)-6,H-5);}
     if(o.band){const y1=Y(Math.min(hmax,o.band[1]||hmax)),y0=Y(Math.max(hmin,o.band[0]));if(y0>T){c.fillStyle="rgba(255,152,0,.18)";c.fillRect(L,y1,W-L-R,y0-y1);c.fillStyle="#b26a00";c.fillText("kritisch laut Bulletin",L+4,y1+11);}}
     c.beginPath();c.moveTo(X(0),Y(hmin));for(const p of prof)c.lineTo(X(p.d),Y(p.h));c.lineTo(X(D),Y(hmin));c.closePath();c.fillStyle="rgba(127,179,213,.45)";c.fill();
+    /* Gelände über 30° aus der Routenprüfung: heller Streifen hinter dem Profil und Balken unten (Farbe nach Neigung) */
+    if(o.terrain&&o.terrain.length){for(const r of o.terrain){const x0=X(r.d0),x1=Math.max(X(r.d1),x0+2),rgb=HANG_CL[r.max].rgb.join(",");c.fillStyle=`rgba(${rgb},.16)`;c.fillRect(x0,T,x1-x0,H-T-B);c.fillStyle=`rgb(${rgb})`;c.fillRect(x0,H-B-5,x1-x0,5);}}
     if(o.slope){c.lineWidth=3;c.lineCap="round";for(let i=1;i<prof.length;i++){c.beginPath();c.moveTo(X(prof[i-1].d),Y(prof[i-1].h));c.lineTo(X(prof[i].d),Y(prof[i].h));c.strokeStyle=o.slope.seg[i]?SLOPE_CL[o.slope.seg[i]].c:"#1f3a52";c.stroke();}c.lineCap="butt";}
     else{c.beginPath();prof.forEach((p,i)=>i?c.lineTo(X(p.d),Y(p.h)):c.moveTo(X(p.d),Y(p.h)));c.strokeStyle="#1f3a52";c.lineWidth=2;c.stroke();}
     for(const m of o.marks||[]){if(m.d==null)continue;const x=X(m.d),y=Y(m.h!=null?m.h:hmin);c.beginPath();c.arc(x,y,5,0,7);c.fillStyle="#13263a";c.fill();c.lineWidth=2;c.strokeStyle="#fff";c.stroke();}
@@ -357,7 +359,7 @@ function planPanel(){const ps=planState;if(!ps)return {title:"Planen",html:`<div
    <div class="btns"><button class="btn" id="plG"${ps.wps.length<2?" disabled":""}><svg><use href="#i-down"/></svg>GPX</button>
     <button class="btn" id="plRev"${ps.wps.length<2?" disabled":""}>Umkehren</button><button class="btn" id="plZ"${ps.wps.length<2?" disabled":""}>Zurück zum Start</button></div>
 `,foot:`<button class="btn" id="plU2"${ps.undo.length?"":" disabled"} title="Rückgängig (Ctrl+Z)"><svg><use href="#i-undo"/></svg>Rückgängig</button><button class="btn pri" id="plS"${ps.wps.length<2?" disabled":""}><svg><use href="#i-check"/></svg>${ps.editId?"Speichern":"Als Idee speichern"}</button><button class="btn" id="plQ"><svg><use href="#i-close"/></svg>${ps.editId?"Verwerfen":"Beenden"}</button>`,onClose:planQuit,
-   after(P){if(ps.prof&&ps.prof.length>1){const si=slopeInfo(ps.prof);bindSteep(P,ps.prof,si);bindCheckCard(P,planCheckKey(),async()=>({prof:ps.prof,line:ps.segs.flatMap(L=>L?L.map(p=>[p[0],p[1]]):[]),winter:!!ARTS[ps.art].ski}));drawProfile($("#plProf",P),ps.prof,{info:$("#plProfI",P),slope:si});}bindDiff(P);
+   after(P){if(ps.prof&&ps.prof.length>1){const si=slopeInfo(ps.prof);bindSteep(P,ps.prof,si);bindCheckCard(P,planCheckKey(),async()=>({prof:ps.prof,line:ps.segs.flatMap(L=>L?L.map(p=>[p[0],p[1]]):[]),winter:!!ARTS[ps.art].ski}));drawProfile($("#plProf",P),ps.prof,{info:$("#plProfI",P),slope:si,terrain:(checkMem.get(planCheckKey())||{}).steep});}bindDiff(P);
      $$("[data-art]",P).forEach(b=>b.onclick=()=>{if(b.dataset.art!==ps.art)setPlanArt(b.dataset.art);});
      $$("[data-pm]",P).forEach(b=>b.onclick=()=>{ps.mode=b.dataset.pm;refreshPanel();toast(`Neue Punkte: ${MODE_N[ps.mode]}`,1500);});
      $("#plQ",P).onclick=planQuit;

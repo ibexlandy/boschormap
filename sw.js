@@ -1,10 +1,21 @@
 /* BoschorMap – Service-Worker (Scope /boschormap/). Eigene Cache-Namen «boschormap-…»;
    es werden ausschliesslich eigene Caches gelöscht, nie die von IbexMap auf derselben Herkunft. */
-const V="9.2",APP="boschormap-app-v"+V,VIEW="boschormap-view",SHARE="boschormap-share",MAXVIEW=4000;
-const SHELL=["./","index.html","app.css","core.js","map.js","gpx.js","app.js","tours.js","offline.js","sync.js","admin.js","check.js","wxhour.js","boot.js",
+const V="10.0",APP="boschormap-app-v"+V,VIEW="boschormap-view",SHARE="boschormap-share",MAXVIEW=4000;
+const SHELL=["./","index.html","app.css","core.js","map.js","gpx.js","app.js","tours.js","offline.js","sync.js","admin.js","check.js","wxhour.js","bg.js","boot.js",
   "manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png","favicon.png","apple-touch-icon.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(APP).then(c=>Promise.all(SHELL.map(u=>fetch(u,{cache:"no-store"}).then(r=>{if(r.ok)return c.put(new URL(u,self.registration.scope).href,r);}).catch(()=>{})))).then(()=>self.skipWaiting()));});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith("boschormap-")&&n!==APP&&n!==VIEW&&n!==SHARE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));});
+/* ---------- Aktualisieren im Hintergrund (Chrome/Android, installierte App): Lawinenbulletin und Wetterprognose ----------
+   Android bestimmt selbst, wann (etwa alle 6–12 Stunden, nur mit Netz). Gleicher Abruf-Code wie in der App (bg.js). */
+try{importScripts("bg.js");}catch(e){}
+function swDB(){return new Promise((res,rej)=>{const r=indexedDB.open("boschormap");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);r.onupgradeneeded=()=>{try{r.transaction.abort();}catch(e){}};});}
+async function swMetaGet(id,d){try{const db=await swDB();return await new Promise(res=>{const q=db.transaction("meta").objectStore("meta").get(id);q.onsuccess=()=>res(q.result?q.result.v:d);q.onerror=()=>res(d);});}catch(e){return d;}}
+async function swMetaSet(id,v){const db=await swDB();return new Promise((res,rej)=>{const tx=db.transaction("meta","readwrite");tx.objectStore("meta").put({id,v});tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);});}
+async function bgUpdate(){const log=[];let ok=0;
+  try{const f=await bgBulletin();await swMetaSet("slf",{t:Date.now(),f});ok++;}catch(e){log.push("Bulletin: "+e.message);}
+  try{await bgWeather(swMetaGet,swMetaSet);ok++;}catch(e){log.push("Wetter: "+e.message);}
+  await swMetaSet("bgcond",{t:Date.now(),ok,log}).catch(()=>{});}
+self.addEventListener("periodicsync",e=>{if(e.tag==="bm-cond")e.waitUntil(bgUpdate());});
 /* Offline-Kacheln liegen in IndexedDB «boschormap-tiles» (sicher vor dem Aufräumen anderer Apps) */
 let tdbP=null;
 function tdb(){if(!tdbP)tdbP=new Promise((res,rej)=>{const r=indexedDB.open("boschormap-tiles",1);r.onupgradeneeded=()=>{const d=r.result;

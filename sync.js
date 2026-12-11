@@ -54,14 +54,18 @@ function gdBoot(){const b=$("#bSync");b.hidden=!gdClient();if(ls("dirty"))b.clas
 
 /* ---------- Abgleich ---------- */
 const stripTour=t=>{const o=Object.assign({},t);delete o.disp;return o;};
-function mergeArr(loc,rem){const m=new Map(loc.map(x=>[x.id,x]));const changed=[];for(const r of rem||[]){const l=m.get(r.id);if(!l||(r.mod||0)>(l.mod||0)){changed.push(r);m.set(r.id,r);}}return {all:[...m.values()],changed};}
+/* Zusammenführen: ohne fn gewinnt die neuere Änderung; mit fn (Orte) werden Besuche und Fotos beider Seiten zusammengeführt */
+function mergeArr(loc,rem,fn){const m=new Map(loc.map(x=>[x.id,x]));const changed=[];for(const r of rem||[]){const l=m.get(r.id);
+    if(!l){changed.push(r);m.set(r.id,r);continue;}
+    if(fn){const x=fn(l,r);if(JSON.stringify(x)!==JSON.stringify(l)){changed.push(x);m.set(r.id,x);}}
+    else if((r.mod||0)>(l.mod||0)){changed.push(r);m.set(r.id,r);}}return {all:[...m.values()],changed};}
 async function syncDrive(quiet){if(syncing)return;if(!gdClient()){if(!quiet)openPanel(drivePanel);return;}if(!navigator.onLine){if(!quiet)toast("Kein Internet");return;}
   syncing=true;const btn=$("#bSync");btn.classList.add("spin");const P=(s,n,N)=>{if(!quiet)progress("Abgleich mit Google Drive",n||0,N||0,s);};
   try{P("Anmeldung …");await gdAuth();if(!ls("gmail")){try{const a=await(await gd("drive/v3/about?fields=user(emailAddress)")).json();if(a.user)ls("gmail",a.user.emailAddress);}catch(e){}}
     P("Dateien auf Drive lesen …");let files=await gdList();const byName=new Map(files.map(f=>[f.name,f]));
     /* 1. Daten (Orte, Touren, Einstellungen) zusammenführen – neuere Änderung gewinnt */
     const df=byName.get(GD_DATA);let rem=null;if(df){P("Daten laden …");rem=JSON.parse(await gunzip(await gdGet(df.id)));}
-    if(rem&&rem.app==="boschormap"){const mp=mergeArr(S.points,rem.points);if(mp.changed.length)await putMany("points",mp.changed);S.points=mp.all;fixCats();
+    if(rem&&rem.app==="boschormap"){const mp=mergeArr(S.points,rem.points,mergePoint);if(mp.changed.length)await putMany("points",mp.changed);S.points=mp.all;fixCats();
       const locT=new Map(S.tours.map(t=>[t.id,t]));const mt=mergeArr(S.tours,rem.tours);for(const t of mt.changed){const l=locT.get(t.id);if(l&&l.lineRev===t.lineRev&&l.disp){t.disp=l.disp;}}
       if(mt.changed.length)await putMany("tours",mt.changed);S.tours=mt.all;
       if(rem.settings&&(rem.settings.mod||0)>(S.settings.mod||0)){S.settings=Object.assign(settingsDefault(),rem.settings);await metaSet("settings",S.settings);}}
@@ -80,11 +84,13 @@ async function syncDrive(quiet){if(syncing)return;if(!gdClient()){if(!quiet)open
     for(const id of up){k++;P("Fotos hochladen",k,up.length);const ph=await getOne("photos",id);await gdUpload("bm_foto_"+id+".jpg",ph.blob,null,{pid:ph.pid||"",t:String(ph.t||0)});}
     k=0;for(const id of down){k++;P("Fotos laden",k,down.length);const f=byName.get("bm_foto_"+id+".jpg");const blob=await gdGet(f.id);let thumb=null;try{thumb=await resizeImg(blob,320,0.7);}catch(e){}
       await put("photos",{id,pid:(f.appProperties||{}).pid||"",blob,thumb,t:+(f.appProperties||{}).t||0,mod:Date.now()});}
-    for(const f of files)if(/^bm_foto_/.test(f.name)){const id=f.name.slice(8,-4);if(!need.has(id)&&(S.points.some(p=>p.del&&(p.photos||[]).includes(id))||S.tours.some(t=>(t.del&&(t.photos||[]).some(x=>x.id===id))||(t.phDel||[]).includes(id))))await gdDel(f.id);}
+    for(const f of files)if(/^bm_foto_/.test(f.name)){const id=f.name.slice(8,-4);if(!need.has(id)&&(S.points.some(p=>(p.del&&(p.photos||[]).includes(id))||(p.phDel||[]).includes(id))||S.tours.some(t=>(t.del&&(t.photos||[]).some(x=>x.id===id))||(t.phDel||[]).includes(id))))await gdDel(f.id);}
     /* 4. zusammengeführte Daten hochladen */
-    P("Daten hochladen …");const cut=Date.now()-60*864e5;
+    const cut=Date.now()-60*864e5;
     const data={app:"boschormap",v:1,t:Date.now(),points:S.points.filter(p=>!(p.del&&p.del<cut)),tours:S.tours.filter(t=>!(t.del&&t.del<cut)).map(stripTour),settings:S.settings};
-    await gdUpload(GD_DATA,await gzip(JSON.stringify(data)),df&&df.id);
+    /* nur hochladen, wenn sich gegenüber Drive etwas geändert hat (spart Zeit und Datenvolumen) */
+    const same=rem&&rem.app==="boschormap"&&JSON.stringify([data.points,data.tours,data.settings])===JSON.stringify([rem.points,rem.tours,rem.settings]);
+    if(!same){P("Daten hochladen …");await gdUpload(GD_DATA,await gzip(JSON.stringify(data)),df&&df.id);}
     ls("dirty",null);btn.classList.remove("pending");ls("lastsync",Date.now());refreshMarkers();map.render();if(!quiet)toast("Abgeglichen");if(nav.length)refreshPanel();}
   catch(e){console.warn(e);if(!quiet||!/Anmeldung/.test(e.message))toast(e.message,6000);}
   finally{syncing=false;btn.classList.remove("spin");progressDone();}}
@@ -140,7 +146,7 @@ async function importBackup(file){let text;if(await isEncrypted(file)){const pw=
   progress("Sicherung einlesen",0,0,file.name);try{const j=JSON.parse(text!=null?text:await file.text());if(j.app!=="boschormap")throw new Error("Keine Boschor-Map-Sicherung");
     const replace=confirm("Alles ersetzen?\n\nOK = alle Daten auf diesem Gerät durch die Sicherung ersetzen\nAbbrechen = zusammenführen (neuere Version gewinnt)");
     if(replace){for(const st of ["points","tours","lines","raw","photos"]){const d=await db();await new Promise(r=>{const t=d.transaction(st,"readwrite");t.objectStore(st).clear();t.oncomplete=r;});}S.points=[];S.tours=[];}
-    const mp=mergeArr(S.points,j.points);await putMany("points",mp.changed);S.points=mp.all;fixCats();
+    const mp=mergeArr(S.points,j.points,mergePoint);await putMany("points",mp.changed);S.points=mp.all;fixCats();
     const lm=new Map((j.lines||[]).map(l=>[l.id,l]));const mt=mergeArr(S.tours,j.tours);
     for(const t of mt.changed){const l=lm.get(t.id);if(l){t.disp=simplify(l.line,4).map(p=>[r5(p[0]),r5(p[1])]);t.bbox=bboxOf(l.line);await put("lines",l);}}await putMany("tours",mt.changed);S.tours=mt.all;
     for(const r of j.raw||[])if(mt.changed.some(t=>t.id===r.id))await put("raw",r);

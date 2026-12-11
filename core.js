@@ -1,6 +1,14 @@
 /* BoschorMap – Grundlagen: Hilfsfunktionen, Speicher (IndexedDB), Koordinaten, Konstanten */
 "use strict";
-const APP_VERSION="9.2";
+/* Fehlerprotokoll (pro Gerät, die letzten 150 Einträge) – Mehr › Diagnose */
+const ERRLOG="bm_errlog";
+function logErr(where,msg){try{msg=String(msg||"").trim();if(!msg||msg==="Script error.")return;const L=JSON.parse(localStorage.getItem(ERRLOG)||"[]");const last=L[L.length-1];
+  if(last&&last.m===msg&&Date.now()-last.t<5000)return;L.push({t:Date.now(),w:String(where).slice(0,30),m:msg.slice(0,600)});localStorage.setItem(ERRLOG,JSON.stringify(L.slice(-150)));}catch(e){}}
+addEventListener("error",e=>logErr("Skript",(e.message||"")+(e.filename?` (${e.filename.split("/").pop()}:${e.lineno})`:"")));
+addEventListener("unhandledrejection",e=>{const r=e.reason;logErr("Ablauf",r&&(r.message||r.name)?(r.name&&r.name!=="Error"?r.name+": ":"")+(r.message||""):String(r));});
+{const w=console.warn.bind(console),er=console.error.bind(console),f=a=>a.map(x=>x&&x.message?x.message:typeof x==="object"?JSON.stringify(x):String(x)).join(" ");
+  console.warn=(...a)=>{logErr("Warnung",f(a));w(...a);};console.error=(...a)=>{logErr("Fehler",f(a));er(...a);};}
+const APP_VERSION="10.0";
 const LSP="bm_";            /* eigenes localStorage-Präfix – getrennt von IbexMap auf derselben Herkunft */
 const DBN="boschormap",TDBN="boschormap-tiles";
 
@@ -18,6 +26,16 @@ const fmtDur=s=>{if(s==null||!isFinite(s))return "–";s=Math.round(s/60);const 
 const fmtVisit=d=>d?fmtDate(d):"früher";
 const fmtDate=d=>{if(!d)return "";const m=String(d).match(/^(\d{4})-(\d\d)-(\d\d)/);return m?`${m[3]}.${m[2]}.${m[1]}`:String(d);};
 const addDays=(d,n)=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()+n);return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`;};
+/* Besuche: feste Kennung, damit der Abgleich Besuche zusammenführen kann. Alte Besuche ohne Kennung bekommen eine aus ihrem Inhalt
+   (auf allen Geräten gleich). */
+const strHash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return (h>>>0).toString(36);};
+const vKey=v=>v.id||"v"+strHash([v.d||"",v.d2||"",v.note||"",v.tour||""].join("|"));
+function mergePoint(l,r){const base=(r.mod||0)>(l.mod||0)?r:l,oth=base===r?l:r;
+  const phDel=new Set([...(l.phDel||[]),...(r.phDel||[])]),vDel=new Set([...(l.vDel||[]),...(r.vDel||[])]);
+  const photos=[...new Set([...(base.photos||[]),...(oth.photos||[])])].filter(x=>!phDel.has(x));
+  const vm=new Map();for(const v of oth.visits||[])vm.set(vKey(v),v);for(const v of base.visits||[]){const k=vKey(v),o=vm.get(k);vm.set(k,o&&(o.m||0)>(v.m||0)?o:v);}
+  const visits=[...vm.entries()].filter(([k])=>!vDel.has(k)).map(([k,v])=>Object.assign({},v,{id:k}));
+  const out=Object.assign({},base,{photos,visits,mod:Math.max(l.mod||0,r.mod||0)});if(phDel.size)out.phDel=[...phDel].slice(-300);if(vDel.size)out.vDel=[...vDel].slice(-300);return out;}
 const fmtCHF=n=>(Math.round((+n||0)*100)/100).toFixed(2);
 /* Zeitraum kurz: 10.07.–12.07.2026 (gleiches Jahr), sonst beide Daten voll */
 const fmtRange=(a,b)=>!b||b===a?fmtDate(a):a.slice(0,4)===b.slice(0,4)?`${a.slice(8,10)}.${a.slice(5,7)}.–${fmtDate(b)}`:`${fmtDate(a)} – ${fmtDate(b)}`;

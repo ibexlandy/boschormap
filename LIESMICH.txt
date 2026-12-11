@@ -1,4 +1,4 @@
-BoschorMap – v9.2 (privates Projekt)
+BoschorMap – v10.0 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,17 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v10.0
+- Im Hintergrund aktualisieren (Android, installierte App): Lawinenbulletin und Wetterprognose werden auch geladen, wenn die App geschlossen ist – Android bestimmt den Zeitpunkt (etwa alle 6–12 Stunden, mit Netz). Status unter Mehr › Lawinenbulletin & Wetter. Ausschalten mit «Automatisch aktualisieren».
+- Offline-Regionen › Speicher: Gesamtgrösse, die grössten Regionen und «Aufräumen» – löscht Regionen von erledigten oder gelöschten Touren (gemeinsam genutzte Kartenteile bleiben).
+- Google-Drive-Abgleich genauer: Besuche, Aufenthalte und Fotos werden pro Ort zusammengeführt statt ersetzt (z. B. Besuch auf dem Handy und Foto am PC gleichzeitig – beides bleibt). Gelöschte Besuche und Fotos bleiben gelöscht. Hochgeladen wird nur, wenn sich etwas geändert hat.
+- Mehr › Diagnose: Gerät, App-Version, Speicher und ein Fehlerprotokoll (Fehler, Abbrüche, Meldungen). «Alles kopieren» und im Chat einfügen hilft bei der Fehlersuche.
+- Routenprüfung (Skitouren): Risiko-Hinweis pro steilem Abschnitt nach der vereinfachten Reduktionsmethode (Munter): gering / erhöht / hoch, Gefahrenstufe nach Höhe aus dem Bulletin. Auf der Karte farbig. Zusätzlich die Expositionen der steilen Hänge. Hinweis, keine offizielle Bewertung.
+- Höhenprofil: Nach «Route prüfen» zeigt das Profil steiles Gelände (über 30°, 35°, 40°) als Farbstreifen.
+- Wetterprognose: Sonnenaufgang und -untergang pro Tag (freier Horizont).
+- Karte: Höhe in der Beschriftung nur noch bei Gipfeln. Bei Hütten, Pässen, Seen, Camping usw. steht sie weiterhin im Fenster des Orts.
+- Fotos löschen: Foto antippen (Grossansicht) → Papierkorb oben links. Gilt für Fotos bei Orten, Quittungen und Tourfotos; das Foto wird auch im Google-Drive-Abgleich entfernt.
 
 NEU IN v9.2
 - Beschriftungen auf der Karte heller und leichter: weiss durchscheinend mit dunkler Schrift statt schwarzer Kasten.

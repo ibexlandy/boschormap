@@ -29,13 +29,20 @@ function densify(line,prof,step){step=step||15;const out=[];let d=0;const hAt=dd
     while(hi-lo>1){const m=(lo+hi)>>1;if(prof[m].d<=dd)lo=m;else hi=m;}const f=(dd-prof[lo].d)/((prof[hi].d-prof[lo].d)||1);return prof[lo].h+(prof[hi].h-prof[lo].h)*f;};
   for(let i=0;i<line.length;i++){if(i){const a=line[i-1],b=line[i];const L=distM(a[0],a[1],b[0],b[1]);const n=Math.floor(L/step);for(let k=1;k<=n;k++){const f=k*step/L;out.push({lat:a[0]+(b[0]-a[0])*f,lon:a[1]+(b[1]-a[1])*f,d:d+k*step});}d+=L;}
     out.push({lat:line[i][0],lon:line[i][1],d});}
-  const tot=prof&&prof.length?prof[prof.length-1].d:d;const sc=d>0?tot/d:1;for(const p of out)p.h=hAt(p.d*sc);return out;}
+  const tot=prof&&prof.length?prof[prof.length-1].d:d;const sc=d>0?tot/d:1;for(const p of out){p.h=hAt(p.d*sc);p.d*=sc;}return out;}
 async function steepSections(line,prof,onProg){const pts=densify(line,prof);const cls=[];let unknown=0;
   for(let i=0;i<pts.length;i++){if(onProg&&i%25===0)onProg(i,pts.length);const c=await hangAt(pts[i].lat,pts[i].lon);if(c==null)unknown++;cls.push(c==null?-1:c);}
   const runs=[];let cur=null;for(let i=0;i<pts.length;i++){if(cls[i]>=0){if(!cur){cur={i0:i,i1:i,max:cls[i]};runs.push(cur);}cur.i1=i;cur.max=Math.max(cur.max,cls[i]);}else if(cur&&i-cur.i1>1)cur=null;}
   return {runs:runs.map(r=>{const a=pts[r.i0],b=pts[r.i1],m=pts[Math.round((r.i0+r.i1)/2)];let hi=a;for(let i=r.i0;i<=r.i1;i++)if(pts[i].h>hi.h)hi=pts[i];
     return {d0:a.d,d1:b.d,len:Math.max(10,b.d-a.d),max:r.max,lat:m.lat,lon:m.lon,h:Math.round(m.h),hmin:Math.round(Math.min(a.h,b.h)),hmax:Math.round(hi.h),pts:pts.slice(r.i0,r.i1+1).map(p=>[p.lat,p.lon])};}),
     unknown:unknown>pts.length*0.5};}
+/* Risiko-Hinweis je steilem Abschnitt – vereinfachte (elementare) Reduktionsmethode nach Munter:
+   Stufe 2 «mässig»: Hänge ab 40° meiden, Stufe 3 «erheblich»: ab 35°, Stufe 4/5: ab 30°. Stufe 1: nur über 45° Vorsicht.
+   «hoch» = steiler als die Grenze; «erhöht» = eine Klasse darunter oder in Exposition/Höhe eines Lawinenproblems; sonst «gering».
+   Gefahrenstufe je Abschnitt aus den Höhenangaben des Bulletins. Hinweis – keine offizielle Bewertung. */
+const RISK_LIM={1:3,2:2,3:1,4:0,5:0},RISK_TX={hoch:["hoch","#c8102e"],erh:["erhöht","#e07800"],ger:["gering","#2e7d32"]};
+function levelForRun(r,b){if(!b||b.none||b.stale||!b.dr)return null;let lv=0;for(const d of b.dr){const e=d.elev;if(e){const lo=parseFloat(e.lowerBound),hi=parseFloat(e.upperBound);if(isFinite(lo)&&r.hmax<lo)continue;if(isFinite(hi)&&r.hmin>hi)continue;}lv=Math.max(lv,d.v||0);}return lv||b.level||null;}
+function riskOf(r,b){const lv=levelForRun(r,b);if(!lv)return null;const lim=RISK_LIM[lv];if(r.max>=lim)return "hoch";if(r.max>=lim-1||r.crit)return "erh";return "ger";}
 function aspMatch(a,list){return !!a&&(list||[]).includes(a);}
 function elevMatch(r,e){if(!e)return true;const lo=parseFloat(e.lowerBound),hi=parseFloat(e.upperBound);return (!isFinite(lo)||r.hmax>=lo)&&(!isFinite(hi)||r.hmin<=hi);}
 /* Schutzgebiete entlang der Route */
@@ -67,8 +74,10 @@ function checkHTML(res){if(!res)return "";const z=res.zones;let h="";
     h+=`<div class="card"><h3><svg><use href="#i-shield"/></svg>Lawinen-Check</h3>
      ${!st.length?`<p style="margin:4px 0">${res.unknown?"Für diese Route fehlen Hangneigungsdaten (offline und Region ohne Ebene «Hangneigung»?).":"Keine Hänge über 30° direkt an der Route."}</p>`:
      `<p style="margin:4px 0"><b>${st.length} Hang${st.length>1?"abschnitte":"abschnitt"} über 30°</b> an der Route${lvl?`, davon <b style="color:${crit.length?"#c8102e":"inherit"}">${crit.length} in Exposition und Höhe der Lawinenprobleme</b> laut Bulletin (Stufe ${lvl}${b.sub||""})`:" – Bulletin nicht aktuell, Abgleich mit den Lawinenproblemen nicht möglich"}.</p>
-      ${st.map((r,i)=>`<div class="q chk-r${r.crit?" crit":""}"><span class="hcl" style="background:rgb(${HANG_CL[r.max].rgb})">${HANG_CL[r.max].n}</span><span class="grow"><b>km ${fmtN(r.d0/1000,1)}–${fmtN(r.d1/1000,1)}</b> · ${fmtN(Math.round(r.len))} m · ${fmtN(r.hmin)}–${fmtN(r.hmax)} m${r.asp?` · Exposition ${ASP_DE[r.asp]}`:""}
+      ${(()=>{st.forEach(r=>{r.risk=riskOf(r,b);r.lv=levelForRun(r,b);});const n=k=>st.filter(r=>r.risk===k).length;return lvl?`<div class="note rsk">Risiko-Hinweis: ${[["hoch","hoch"],["erh","erhöht"],["ger","gering"]].filter(([k])=>n(k)).map(([k,t])=>`<b style="color:${RISK_TX[k][1]}">${n(k)}× ${t}</b>`).join(" · ")}<br><small>Vereinfachte Reduktionsmethode (Munter): bei Stufe 2 Hänge ab 40°, bei Stufe 3 ab 35°, ab Stufe 4 ab 30° meiden. Hinweis, keine offizielle Bewertung.</small></div>`:"";})()}
+      ${st.map((r,i)=>`<div class="q chk-r${r.crit?" crit":""}"><span class="hcl" style="background:rgb(${HANG_CL[r.max].rgb})">${HANG_CL[r.max].n}</span><span class="grow"><b>km ${fmtN(r.d0/1000,1)}–${fmtN(r.d1/1000,1)}</b> · ${fmtN(Math.round(r.len))} m · ${fmtN(r.hmin)}–${fmtN(r.hmax)} m${r.asp?` · Exposition ${ASP_DE[r.asp]}`:""}${r.risk?` · <b style="color:${RISK_TX[r.risk][1]}">Risiko ${RISK_TX[r.risk][0]}</b>${r.lv?` <small class="muted">(Stufe ${r.lv})</small>`:""}`:""}
         ${r.crit?`<br><small style="color:#c8102e">⚠ ${esc(r.hits.join(", "))}</small>`:""}</span><button class="btn sm" data-ck="${i}">Zeigen</button></div>`).join("")}
+      ${(()=>{const a=[...new Set(st.map(r=>r.asp).filter(Boolean))];return a.length?`<p class="muted small" style="margin:6px 0 0">Expositionen der steilen Hänge: <b>${a.map(x=>ASP_DE[x]).join(", ")}</b></p>`:"";})()}
       <div class="btns" style="margin-top:8px"><button class="btn sm" id="ckAll">Alle auf der Karte</button></div>`}
      <p class="muted small" style="margin:8px 0 0">Hangneigung: swisstopo (Ebene «Hangneigung über 30°», ±10 m um die Linie). Exposition aus swissALTI3D. Entscheidungshilfe – ersetzt die eigene Beurteilung von Verhältnissen und Gelände nicht.</p></div>`;}
   h+=`<div class="card"><h3><svg><use href="#i-warn"/></svg>Schutzgebiete und Herdenschutz</h3>${z==null?`<p class="muted" style="margin:4px 0">Prüfung braucht Internet.</p>`:!z.length?`<p style="margin:4px 0">Die Route berührt keine Wildruhezone, kein Jagdbanngebiet und keine Alp mit Herdenschutzhunden.</p>`:
@@ -81,7 +90,7 @@ function bindCheck(P,res){if(!res)return;const show=(runs,zones)=>{S._chk={runs:
   $$("[data-zn]",P).forEach(b=>b.onclick=()=>show([],[res.zones[+b.dataset.zn]]));}
 function drawCheck(c,m){const k=S._chk;if(!k)return;c.lineCap="round";c.lineJoin="round";
   for(const z of k.zones)for(const rg of z.rings){c.beginPath();rg.forEach((q,i)=>{const p=m.project(q[0],q[1]);i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y);});c.closePath();c.fillStyle="rgba(200,16,46,.14)";c.fill();c.strokeStyle="#c8102e";c.lineWidth=2;c.setLineDash([6,4]);c.stroke();c.setLineDash([]);}
-  for(const r of k.runs){c.beginPath();r.pts.forEach((q,i)=>{const p=m.project(q[0],q[1]);i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y);});c.strokeStyle="#fff";c.lineWidth=11;c.stroke();c.strokeStyle=r.crit?"#c8102e":`rgb(${HANG_CL[r.max].rgb})`;c.lineWidth=7;c.stroke();}}
+  for(const r of k.runs){c.beginPath();r.pts.forEach((q,i)=>{const p=m.project(q[0],q[1]);i?c.lineTo(p.x,p.y):c.moveTo(p.x,p.y);});c.strokeStyle="#fff";c.lineWidth=11;c.stroke();c.strokeStyle=r.risk==="hoch"?"#c8102e":r.risk==="erh"?"#e07800":r.crit?"#c8102e":`rgb(${HANG_CL[r.max].rgb})`;c.lineWidth=7;c.stroke();}}
 /* Karte im Tour-/Planungsfenster: Knopf «Route prüfen», danach Ergebnis */
 function checkCard(key,winter=true){const r=checkMem.get(key);return r?checkHTML(r):`<div class="card"><h3><svg><use href="#i-shield"/></svg>Route prüfen</h3><p class="muted" style="margin:4px 0 8px">${winter?"Lawinen-Check (steile Hänge × Lawinenbulletin) und ":""}Wildruhezonen/Jagdbanngebiete entlang der Route.</p><button class="btn" id="ckGo"><svg><use href="#i-shield"/></svg>Route prüfen</button></div>`;}
 function bindCheckCard(P,key,getData){const r=checkMem.get(key);if(r)return bindCheck(P,r);const b=$("#ckGo",P);if(!b)return;

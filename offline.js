@@ -42,19 +42,24 @@ function chPanel(){const c14=regionCount(chRegion(14)),c15=regionCount(chRegion(
 async function regionsPanel(){const R=(await getAll("regions",await tdb())).sort((a,b)=>(a.created||0)-(b.created||0));
   const st={done:["erledigt","st-done"],run:["läuft","st-run"],wait:["kommt noch","st-wait"],paused:["angehalten","st-wait"],err:["unterbrochen","st-err"],names:["läuft (Namen)","st-run"]};
   let est="";try{const e=await navigator.storage.estimate();est=`Belegt insgesamt: ${MB(e.usage||0)} von ca. ${MB(e.quota||0)}`;}catch(e){}
+  /* Aufräumen: Regionen von Touren, die erledigt («gemacht») oder gelöscht sind */
+  const tOf=r=>r.tour?S.tours.find(t=>t.id===r.tour):null,old=R.filter(r=>r.tour&&(!tOf(r)||tOf(r).del||tOf(r).status==="gemacht")),oldMB=old.reduce((a,r)=>a+(r.bytes||0),0),allB=R.reduce((a,r)=>a+(r.bytes||0),0);
   return {title:"Offline-Regionen",icon:`<svg><use href="#i-down"/></svg>`,html:`
    <p class="muted">Gespeicherte swisstopo-Karten (und gewählte Ebenen) sind auch ohne Netz da. Grenzen pro Region: ${fmtN(LIM_KM2)} km² und ${fmtN(LIM_TILES)} Kacheln.</p>
    <button class="btn pri full" id="rNew"><svg><use href="#i-plus"/></svg>Neue Region auf der Karte wählen</button>
    ${R.some(r=>r.special==="ch")?"":`<button class="btn full" id="rCH" style="margin-top:8px"><svg><use href="#i-layers"/></svg>Übersichtskarte ganze Schweiz</button>`}
    <div class="card" style="margin-top:10px">${R.length?R.map(r=>{const s=st[r.state]||st.wait;const pct=r.total?Math.round((r.done||0)/r.total*100):0;
-     return `<div class="q"><div class="grow"><b>${esc(r.name)}</b> <small class="${s[1]}">${s[0]}</small><br><small class="muted">${(r.bases||[]).map(k=>BASES[k].n).concat((r.ovs||[]).filter(k=>OVERLAYS[k]).map(k=>OVERLAYS[k].n)).join(", ")} · bis Zoom ${r.zmax} · ${fmtN(r.done||0)} / ${fmtN(r.total||0)} Kacheln · ${MB(r.bytes||0)}${r.names?` · ${fmtN(r.names)} Namen`:""}${r.fail?` · ${r.fail} fehlten`:""}</small>
+     return `<div class="q"><div class="grow"><b>${esc(r.name)}</b> <small class="${s[1]}">${s[0]}</small>${old.includes(r)?` <small class="st-wait">${tOf(r)&&!tOf(r).del?"Tour erledigt":"Tour gelöscht"}</small>`:""}<br><small class="muted">${(r.bases||[]).map(k=>BASES[k].n).concat((r.ovs||[]).filter(k=>OVERLAYS[k]).map(k=>OVERLAYS[k].n)).join(", ")} · bis Zoom ${r.zmax} · ${fmtN(r.done||0)} / ${fmtN(r.total||0)} Kacheln · ${MB(r.bytes||0)}${r.names?` · ${fmtN(r.names)} Namen`:""}${r.fail?` · ${r.fail} fehlten`:""}</small>
        ${r.state!=="done"?`<div class="pbar"><i style="width:${pct}%"></i></div>`:""}</div>
       <div class="btns" style="flex-direction:column;gap:4px">${r.state==="run"||r.state==="names"?`<button class="btn sm" data-pause="${r.id}">Anhalten</button>`:r.state!=="done"?`<button class="btn sm pri" data-go="${r.id}">Fortsetzen</button>`:""}
        <button class="btn sm" data-show="${r.id}">Zeigen</button><button class="btn sm red" data-del="${r.id}">Löschen</button></div></div>`;}).join(""):`<div class="muted">Noch keine Regionen gespeichert.</div>`}</div>
+   ${R.length?`<div class="card"><h3>Speicher</h3><div class="q"><span class="grow">Offline-Regionen zusammen</span><b>${MB(allB)}</b></div>${R.slice().sort((a,b)=>(b.bytes||0)-(a.bytes||0)).slice(0,3).map(r=>`<div class="q"><span class="grow muted">${esc(r.name)}</span><span>${MB(r.bytes||0)}</span></div>`).join("")}
+     ${old.length?`<button class="btn full" id="rClean" style="margin-top:8px"><svg><use href="#i-trash"/></svg>Aufräumen: ${old.length} Tour-Region${old.length>1?"en":""} (${MB(oldMB)}) löschen</button><p class="muted small">Regionen von erledigten oder gelöschten Touren. Kartenteile, die auch zu anderen Regionen gehören, bleiben.</p>`:`<p class="muted small">Nichts aufzuräumen – keine Regionen von erledigten oder gelöschten Touren.</p>`}</div>`:""}
    <p class="muted small">${est}</p>`,
    after(P){$("#rNew",P).onclick=startRegionSelect;if($("#rCH",P))$("#rCH",P).onclick=()=>openPanel(chPanel,{half:true});
      $$("[data-go]",P).forEach(b=>b.onclick=()=>resumeRegion(b.dataset.go));$$("[data-pause]",P).forEach(b=>b.onclick=()=>{if(dl)dl.stop=true;});
      $$("[data-show]",P).forEach(b=>b.onclick=async()=>{const r=R.find(x=>x.id===b.dataset.show);closePanel();map.fitBounds(r.bbox,30);if(r.poly){S._rpoly=r.poly;map.addDrawer(drawRegionPoly);setTimeout(()=>{S._rpoly=null;map.removeDrawer(drawRegionPoly);},4000);}else{showFrame(r.bbox);setTimeout(hideFrame,4000);}});
+     if($("#rClean",P))$("#rClean",P).onclick=async()=>{if(!confirm(`${old.length} Tour-Region${old.length>1?"en":""} löschen (${MB(oldMB)})?`))return;for(const r of old){if(dl&&dl.id===r.id)dl.stop=true;await deleteRegion(r,true);}toast(`${old.length} Region${old.length>1?"en":""} gelöscht, ${MB(oldMB)} frei`,3000);offIndSoon();refreshPanel();};
      $$("[data-del]",P).forEach(b=>b.onclick=async()=>{const r=R.find(x=>x.id===b.dataset.del);if(!confirm(`Region «${r.name}» auf diesem Gerät löschen?`))return;if(dl&&dl.id===r.id)dl.stop=true;await deleteRegion(r);refreshPanel();});}};}
 
 /* ---------- Ausschnitt wählen (Rahmen mit vier Griffen) ---------- */
@@ -142,11 +147,11 @@ async function downloadRegion(r,T){const keys=[...regionKeys(r)];r.total=keys.le
     await flush();}
   await wpend;r.done=Math.min(done,r.total);r.bytes=b0+bytes;r.fail=fail;}
 function updPill(r){const p=$("#dlpill");if(!r||!dl){p.hidden=true;return;}p.hidden=false;p.textContent=r.state==="names"?`Offline: Namen für «${r.name}» …`:`Offline: ${r.name} ${fmtN(r.done||0)} / ${fmtN(r.total||0)}`;p.onclick=()=>openPanel(regionsPanel);}
-async function deleteRegion(r){const T=await tdb();progress("Region löschen",0,0,r.name);
+async function deleteRegion(r,quiet){const T=await tdb();progress("Region löschen",0,0,r.name);
   await new Promise((res,rej)=>{const tx=T.transaction(["tiles","names"],"readwrite");for(const st of ["tiles","names"]){const c=tx.objectStore(st).openCursor();
       c.onsuccess=()=>{const cur=c.result;if(!cur)return;const v=cur.value;if(v.r&&v.r.includes(r.id)){v.r=v.r.filter(x=>x!==r.id);if(v.r.length)cur.update(v);else cur.delete();}cur.continue();};}
     tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
-  await del("regions",r.id,T);namesCache=null;progressDone();toast("Region gelöscht");}
+  await del("regions",r.id,T);namesCache=null;progressDone();if(!quiet)toast("Region gelöscht");}
 
 /* ---------- Orts- und Gipfelnamen (swissNAMES3D) für die Suche ohne Netz ---------- */
 async function downloadNames(r,T){const [E0,N0]=toLV95(r.bbox[0],r.bbox[1]),[E1,N1]=toLV95(r.bbox[2],r.bbox[3]);const cells=[];const step=5000;
@@ -168,17 +173,9 @@ async function searchOfflineNames(q){if(!namesCache){try{namesCache=await getAll
   out.sort((a,b)=>(a.name.toLowerCase().startsWith(q)?0:1)-(b.name.toLowerCase().startsWith(q)?0:1)||a.name.length-b.name.length);return out;}
 
 /* ---------- Lawinenbulletin (SLF, CAAML als GeoJSON mit Warnregionen) ---------- */
-let slfMem=null;const LV={low:1,moderate:2,considerable:3,high:4,very_high:5};const LVN=["","gering","mässig","erheblich","gross","sehr gross"];
+let slfMem=null;const LVN=["","gering","mässig","erheblich","gross","sehr gross"];
 const PROB={new_snow:"Neuschnee",wind_slab:"Triebschnee",persistent_weak_layers:"Altschnee",wet_snow:"Nassschnee",gliding_snow:"Gleitschnee",favourable_situation:"Günstige Situation",no_distinct_avalanche_problem:"Kein ausgeprägtes Problem",cornices:"Wechten"};
-const strip=s=>String(s||"").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/&nbsp;/g," ").trim();
-const rnd=c=>Array.isArray(c[0])?c.map(rnd):[Math.round(c[0]*1e4)/1e4,Math.round(c[1]*1e4)/1e4];
-async function fetchBulletin(){const r=await fetch("https://aws.slf.ch/api/bulletin/caaml/de/geojson",{cache:"no-store"});if(!r.ok)throw new Error("SLF: Fehler "+r.status);const j=await r.json();
-  const feats=(j.features||[]).map(f=>{const p=f.properties||{};return {g:f.geometry?{type:f.geometry.type,coordinates:rnd(f.geometry.coordinates)}:null,
-    valid:p.validTime,next:p.nextUpdate,pub:p.publicationTime,regions:(p.regions||[]).map(x=>x.name),
-    dr:(p.dangerRatings||[]).map(d=>({v:LV[d.mainValue]||0,sub:((d.customData||{}).CH||{}).subdivision||"",period:d.validTimePeriod,elev:d.elevation||null,aspects:d.aspects||null})),
-    ap:(p.avalancheProblems||[]).map(a=>({t:a.problemType,c:strip(a.comment),v:LV[a.dangerRatingValue]||0,elev:a.elevation||null,asp:a.aspects||[],core:strip(((a.customData||{}).CH||{}).coreZoneText),period:a.validTimePeriod})),
-    snow:strip((p.snowpackStructure||{}).comment),wx:strip((p.weatherForecast||{}).comment),tend:(p.tendency||[]).map(t=>strip(t.comment)).filter(Boolean).join(" ")};});
-  slfMem={t:Date.now(),f:feats};await metaSet("slf",slfMem);return slfMem;}
+async function fetchBulletin(){const feats=await bgBulletin();slfMem={t:Date.now(),f:feats};await metaSet("slf",slfMem);return slfMem;}
 async function bulletinAt(lat,lon){if(!slfMem)slfMem=await metaGet("slf",null);if(!slfMem)return null;const f=slfMem.f.find(x=>inGeom(lat,lon,x.g));if(!f)return {none:true,t:slfMem.t};
   const lv=Math.max(0,...f.dr.map(d=>d.v),...f.ap.map(a=>a.v));const d0=f.dr.find(d=>d.v===lv)||{};const sub=d0.sub==="plus"?"+":d0.sub==="minus"?"-":d0.sub==="neutral"?"=":"";
   let lo=null,hi=null;for(const a of f.ap){if(!a.elev||a.t==="favourable_situation"||a.t==="no_distinct_avalanche_problem")continue;const l=parseFloat(a.elev.lowerBound),h=parseFloat(a.elev.upperBound);
@@ -225,25 +222,8 @@ function bulletinHTML(b,h){if(!b)return `<div class="card"><h3><svg><use href="#
 function bindBulletin(){}
 
 /* ---------- Wetter: Lokalprognosen MeteoSchweiz (Tageswerte, ganze Schweiz, offline gespeichert) ---------- */
-const WX_DAYS=4;let wxMem=null;const STAC="https://data.geo.admin.ch/api/stac/v1/collections/ch.meteoschweiz.ogd-local-forecasting";
-async function fetchText1252(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error("MeteoSchweiz: Fehler "+r.status);const b=await r.arrayBuffer();
-  try{return new TextDecoder("utf-8",{fatal:true}).decode(b);}catch(e){return new TextDecoder("windows-1252").decode(b);}}
-async function fetchWeather(onStep){const its=await (await fetch(STAC+"/items?limit=100",{cache:"no-store"})).json();
-  /* neuester VOLLSTÄNDIGER Lauf: MeteoSchweiz lädt einen neuen Lauf schrittweise hoch – fehlt ein Wert noch, den vorherigen nehmen */
-  const need=["tre200dx","tre200dn","rka150d0"];let item=null,run=null,ks=[];
-  for(const it of (its.features||[]).slice().sort((a,b)=>b.id.localeCompare(a.id))){const k=Object.keys(it.assets||{});
-    const runs=[...new Set(k.map(x=>x.split(".")[2]).filter(Boolean))].sort().reverse();
-    const r=runs.find(r=>need.every(p=>k.some(x=>x.includes("."+r+".")&&x.includes("."+p+"."))));if(r){item=it;run=r;ks=k;break;}}
-  if(!item)throw new Error("Zurzeit keine vollständige Prognose verfügbar – später nochmals versuchen");
-  let meta=await metaGet("wxmeta",null);if(!meta||Date.now()-meta.t>30*864e5){onStep&&onStep("Prognosepunkte");const tx=await fetchText1252("https://data.geo.admin.ch/ch.meteoschweiz.ogd-local-forecasting/ogd-local-forecasting_meta_point.csv");
-    const rows=tx.split(/\r?\n/).slice(1).map(l=>l.split(";")).filter(c=>c.length>13);meta={t:Date.now(),p:rows.map(c=>[+c[0],c[4],+c[9],+c[12],+c[13],c[5]==="Station"?"S":c[5]==="Point of Interest"?"P":"O"])};await metaSet("wxmeta",meta);}
-  const idx=new Map(meta.p.map((p,i)=>[p[0],i]));const par={tx:"tre200dx",tn:"tre200dn",rr:"rka150d0",sy:"jp2000d0",q10:"rreq10p0",q90:"rreq90p0"};const dates=new Set();const raw={};
-  for(const [k,p] of Object.entries(par)){onStep&&onStep({tx:"Höchsttemperatur",tn:"Tiefsttemperatur",rr:"Niederschlag",sy:"Wettersymbol",q10:"Niederschlag (Bandbreite)",q90:"Niederschlag (Bandbreite)"}[k]);const key=ks.find(x=>x.includes("."+run+".")&&x.includes("."+p+"."));
-    if(!key){if(k==="sy"||k==="q10"||k==="q90"){raw[k]=new Map();continue;}throw new Error("Prognose unvollständig ("+p+")");}
-    const tx=await fetchText1252(item.assets[key].href);const m=new Map();for(const l of tx.split(/\r?\n/).slice(1)){const c=l.split(";");if(c.length<4)continue;const d=c[2].slice(0,8);dates.add(d);
-      const v=parseFloat(c[3]);(m.get(+c[0])||m.set(+c[0],{}).get(+c[0]))[d]=isFinite(v)?v:null;}raw[k]=m;}
-  const D=[...dates].sort();const v={tx:[],tn:[],rr:[],sy:[],q10:[],q90:[]};for(const p of meta.p){for(const k of ["tx","tn","rr","sy","q10","q90"]){const m=raw[k].get(p[0])||{};v[k].push(D.map(d=>m[d]!=null?m[d]:null));}}
-  wxMem={t:Date.now(),run,dates:D.map(d=>`${d.slice(0,4)}-${d.slice(4,6)}-${d.slice(6,8)}`),v};await metaSet("wx",wxMem);return wxMem;}
+const WX_DAYS=4;let wxMem=null;
+async function fetchWeather(onStep){wxMem=await bgWeather(metaGet,metaSet,onStep);wxMetaMem=null;return wxMem;}
 async function weatherAt(lat,lon,h){if(!wxMem)wxMem=await metaGet("wx",null);const meta=await getWxMeta();if(!wxMem||!meta)return null;
   /* Tageswerte gibt es nur für die Messstationen (nicht für Postleitzahl-Punkte): nur Punkte mit Werten wählen */
   const has=i=>wxMem.v.tx[i]&&wxMem.v.tx[i].some(v=>v!=null);
@@ -253,7 +233,7 @@ async function weatherAt(lat,lon,h){if(!wxMem)wxMem=await metaGet("wx",null);con
   const hasS=j=>wxMem.v.sy&&wxMem.v.sy[j]&&wxMem.v.sy[j].some(v=>v!=null);
   const cs=meta.p.map((p,j)=>({j,p,d:distM(lat,lon,p[3],p[4])/1000})).filter(x=>x.d<10&&hasS(x.j)).sort((a,b)=>a.d-b.d).slice(0,10);
   const sb=cs.length?(h?cs.reduce((m,x)=>(x.d+Math.abs(x.p[2]-h)/150<m.d+Math.abs(m.p[2]-h)/150?x:m),cs[0]):cs[0]):null;const si=sb?sb.j:i;
-  return {lat,lon,pid:sb?sb.p[0]:best.p[0],name:best.p[1],h:best.p[2],dist:best.d,sname:sb?sb.p[1]:best.p[1],sh:sb?sb.p[2]:best.p[2],t:wxMem.t,run:wxMem.run,days:wxMem.dates.map((d,k)=>({date:d,tx:wxMem.v.tx[i][k],tn:wxMem.v.tn[i][k],rr:wxMem.v.rr[i][k],q10:wxMem.v.q10&&wxMem.v.q10[i]?wxMem.v.q10[i][k]:null,q90:wxMem.v.q90&&wxMem.v.q90[i]?wxMem.v.q90[i][k]:null,sy:wxMem.v.sy&&wxMem.v.sy[si]?wxMem.v.sy[si][k]:null})).filter(x=>x.date>=td&&x.tx!=null).slice(0,WX_DAYS)};}
+  return {lat,lon,qh:h||null,pid:sb?sb.p[0]:best.p[0],name:best.p[1],h:best.p[2],dist:best.d,sname:sb?sb.p[1]:best.p[1],sh:sb?sb.p[2]:best.p[2],t:wxMem.t,run:wxMem.run,days:wxMem.dates.map((d,k)=>({date:d,tx:wxMem.v.tx[i][k],tn:wxMem.v.tn[i][k],rr:wxMem.v.rr[i][k],q10:wxMem.v.q10&&wxMem.v.q10[i]?wxMem.v.q10[i][k]:null,q90:wxMem.v.q90&&wxMem.v.q90[i]?wxMem.v.q90[i][k]:null,sy:wxMem.v.sy&&wxMem.v.sy[si]?wxMem.v.sy[si][k]:null})).filter(x=>x.date>=td&&x.tx!=null).slice(0,WX_DAYS)};}
 let wxMetaMem=null;async function getWxMeta(){if(!wxMetaMem)wxMetaMem=await metaGet("wxmeta",null);return wxMetaMem;}
 const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
 /* Wettersymbole von MeteoSchweiz: Nummer → Text (offizielle Liste); gezeichnet mit eigenen Symbolen */
@@ -290,7 +270,7 @@ function weatherHTML(w){if(!w)return `<div class="card"><h3><svg><use href="#i-s
      const k5=Math.round((dt-new Date(today()+"T12:00"))/864e5);const tap=w.pid!=null&&k5>=0&&k5<WXH_DAYS;
      return `<div title="${esc(wxText(d.sy))}"${tap?` class="wxtap" data-wxd="${w.pid}|${d.date}|${w.lat}|${w.lon}" data-wxn="${esc(w.sname||w.name)}" role="button"`:""}><b>${WD[dt.getDay()]} ${dt.getDate()}.${dt.getMonth()+1}.</b>${ic}<div>${fmtN(d.tn)}° / <b style="display:inline">${fmtN(d.tx)}°</b></div>
      <div class="muted">${fmtN(d.rr,1)} mm${d.q90!=null&&d.q90-(d.q10||0)>=0.5?`<br><small>${fmtN(d.q10||0,d.q10<10?1:0)}–${fmtN(d.q90,d.q90<10?1:0)}</small>`:""}</div>
-     <div class="rtrack" title="0–${M} mm">${d.q90!=null?`<i class="rq" style="left:${pc(d.q10||0)}%;width:${Math.max(1.5,pc(d.q90)-pc(d.q10||0))}%"></i>`:""}<i class="rm" style="left:${pc(d.rr||0)}%"></i></div>${d.sy?`<div class="wxt">${esc(wxText(d.sy))}</div>`:""}</div>`;}).join("")}</div></div>`;}
+     ${(()=>{const su=w.lat!=null?sunTimes(d.date,w.lat,w.lon):null;return su?`<div class="sunt" title="Sonnenaufgang – Sonnenuntergang (ohne Abschattung durch Berge)"><svg><use href="#i-sun"/></svg>${fmtClock(su.up)}–${fmtClock(su.down)}</div>`:"";})()}<div class="rtrack" title="0–${M} mm">${d.q90!=null?`<i class="rq" style="left:${pc(d.q10||0)}%;width:${Math.max(1.5,pc(d.q90)-pc(d.q10||0))}%"></i>`:""}<i class="rm" style="left:${pc(d.rr||0)}%"></i></div>${d.sy?`<div class="wxt">${esc(wxText(d.sy))}</div>`:""}</div>`;}).join("")}</div><p class="muted small" style="margin:6px 0 0">Sonnenzeiten für freien Horizont – in Tälern und Nordhängen kommt die Sonne später.</p></div>`;}
 
 /* ---------- Jetzt gemessen: SwissMetNet-Stationen (10-Minuten-Werte von heute) ---------- */
 const SMN="https://data.geo.admin.ch/ch.meteoschweiz.ogd-smn";
@@ -352,15 +332,22 @@ async function fetchConditions(auto){if(condBusy)return;condBusy=true;let ok=0;c
   if(ok===2){ls("condT",Date.now());toast(auto?"Bulletin, Wetter und Tagesverlauf aktualisiert":"Bulletin und Wetter gespeichert",auto?2200:2500);}
   else if(auto&&ok<2)toast("Automatisches Aktualisieren unvollständig – später nochmals",3500);
   if(typeof refreshPanel==="function"&&$("#ccGo"))refreshPanel();}
-async function condCenterPanel(){const s=await metaGet("slf",null),w=await metaGet("wx",null),hT=(await metaGet("wxh",null)||{}).t;const auto=ls("autocond")!=="0";
+/* Aktualisieren im Hintergrund (Service-Worker «periodicsync», nur Chrome/Android bei installierter App) */
+let bgState="";
+async function bgSyncSetup(){try{if(!("serviceWorker" in navigator)){bgState="nicht unterstützt";return;}const reg=await Promise.race([navigator.serviceWorker.ready,new Promise(r=>setTimeout(()=>r(null),1500))]);if(!reg){bgState="Service-Worker noch nicht bereit";return;}
+  if(!reg.periodicSync){bgState="auf diesem Gerät nicht möglich";return;}const pm=await navigator.permissions.query({name:"periodic-background-sync"}).catch(()=>null);
+  if(!pm||pm.state!=="granted"){bgState="nur in der installierten App (Android)";return;}
+  if(ls("autocond")==="0"){await reg.periodicSync.unregister("bm-cond").catch(()=>{});bgState="aus";return;}
+  await reg.periodicSync.register("bm-cond",{minInterval:6*3600e3});bgState="aktiv";}catch(e){bgState="nicht möglich ("+e.message+")";}}
+async function condCenterPanel(){const s=await metaGet("slf",null),w=await metaGet("wx",null),hT=(await metaGet("wxh",null)||{}).t;const auto=ls("autocond")!=="0";const bg=await metaGet("bgcond",null);if(!bgState)await bgSyncSetup();
   return {title:"Lawinenbulletin & Wetter",icon:`<svg><use href="#i-snow"/></svg>`,html:`
    <div class="card"><h3>Gespeicherter Stand</h3><div class="q"><span class="grow">Lawinenbulletin (SLF)</span><b>${s?fmtDT(s.t):"–"}</b></div><div class="q"><span class="grow">Wetterprognose (MeteoSchweiz)</span><b>${w?fmtDT(w.t):"–"}</b></div><div class="q"><span class="grow">Tagesverlauf 4 Tage</span><b>${hT?fmtDT(hT):"–"}</b></div><div class="q"><span class="grow">Messwerte der Stationen<br><small class="muted">nur mit «Jetzt aktualisieren»</small></span><b>${ls("nowT")?fmtDT(+ls("nowT")):"–"}</b></div>
     <p class="muted small">Ganze Schweiz rund 3 MB, dazu für deine Orte, Touren und Zuhause der Tagesverlauf (4 Tage, stündlich) und die Messwerte der nächsten Stationen. Danach alles ohne Netz verfügbar.</p>
     <button class="btn pri full" id="ccGo"><svg><use href="#i-down"/></svg>Jetzt aktualisieren</button></div>
-   <label class="tg card"><span>Beim Öffnen automatisch aktualisieren<br><small class="muted">mit Netz, wenn der Stand älter als 6 Stunden ist: Bulletin, Prognose und Tagesverlauf</small></span><span class="sw2"><input type="checkbox" id="ccA"${auto?" checked":""}><i></i></span></label>
+   <label class="tg card"><span>Automatisch aktualisieren<br><small class="muted">beim Öffnen (mit Netz, Stand älter als 6 Stunden): Bulletin, Prognose und Tagesverlauf. Zusätzlich im Hintergrund, auch wenn die App zu ist: Bulletin und Prognose – ${esc(bgState||"–")}${bg?`, zuletzt ${fmtDT(bg.t)}${bg.ok<2?" (unvollständig)":""}`:""}.</small></span><span class="sw2"><input type="checkbox" id="ccA"${auto?" checked":""}><i></i></span></label>
    <div class="btns"><button class="btn" id="ccHere"><svg><use href="#i-pin"/></svg>Für die Kartenmitte anzeigen</button></div>`,
    after(P){$("#ccGo",P).onclick=async()=>{if(!navigator.onLine)return toast("Kein Internet");await fetchConditions();refreshPanel();};
-     $("#ccA",P).onchange=e=>ls("autocond",e.target.checked?"1":"0");$("#ccHere",P).onclick=()=>{const c=map.getCenter();openPanel(()=>conditionsPanel(c.lat,c.lon,null,"Kartenmitte"));};}};}
+     $("#ccA",P).onchange=async e=>{ls("autocond",e.target.checked?"1":"0");await bgSyncSetup();refreshPanel();};$("#ccHere",P).onclick=()=>{const c=map.getCenter();openPanel(()=>conditionsPanel(c.lat,c.lon,null,"Kartenmitte"));};}};}
 
 async function bootOffline(){bootPlanEvents();try{const T=await tdb();const R=await getAll("regions",T);for(const r of R)if(r.state==="run"||r.state==="names"){r.state="paused";await put("regions",r,T);}
     if(R.some(r=>r.state==="paused"||r.state==="err"||r.state==="wait"))setTimeout(()=>toast("Ein Offline-Download ist angehalten – unter Mehr › Offline-Regionen fortsetzen",5000),2500);}catch(e){}

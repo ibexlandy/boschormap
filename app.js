@@ -5,7 +5,7 @@ let map=null,baseLayer=null,ovLayers={},meMk=null,watchId=null,selTour=null,selP
 const markers=new Map();
 
 /* ---------- Meldungen und Fortschritt ---------- */
-let _tt=0;function toast(m,ms){const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove("show"),ms||2600);}
+let _tt=0;function toast(m,ms){if((ms||0)>=4000)logErr("Meldung",m);const t=$("#toast");t.textContent=m;t.classList.add("show");clearTimeout(_tt);_tt=setTimeout(()=>t.classList.remove("show"),ms||2600);}
 function progress(title,n,N,sub){const p=$("#prog");p.hidden=false;$("#progT").textContent=title;$("#progB").style.width=(N?Math.round(n/N*100):0)+"%";$("#progS").textContent=sub||(N?`${fmtN(n)} von ${fmtN(N)}`:"");}
 function progressDone(){$("#prog").hidden=true;}
 
@@ -171,7 +171,7 @@ function clearTemp(){if(tempMk){map.removeMarker(tempMk);tempMk=null;}}
 
 /* ---------- Punkte auf der Karte ---------- */
 function markerHTML(p){const k=CATS[p.cat]||CATS.ort;const st=(p.visits||[]).length?" done":p.cat==="gipfel"||STAY_CATS.includes(p.cat)?" open":"";
-  return `<div class="mk ${p.cat}${st}${selPoint===p.id?" sel":""}" style="background:${catBg(k)};--c:${k.c}">${catSvg(p.cat)}</div>${p.name||p.hoehe?`<div class="mkl" style="--c:${k.c}">${esc(p.name||"")}${p.hoehe?`<b>${fmtN(p.hoehe)}</b>`:""}</div>`:""}`;}
+  return `<div class="mk ${p.cat}${st}${selPoint===p.id?" sel":""}" style="background:${catBg(k)};--c:${k.c}">${catSvg(p.cat)}</div>${p.name||p.hoehe?`<div class="mkl" style="--c:${k.c}">${esc(p.name||"")}${p.hoehe&&p.cat==="gipfel"?`<b>${fmtN(p.hoehe)}</b>`:""}</div>`:""}`;}
 /* ---------- Zuhause: eigener Punkt (in den Einstellungen, wird mit Drive abgeglichen) ---------- */
 let homeMk=null;
 function drawHome(){if(homeMk){map.removeMarker(homeMk);homeMk=null;}const h=S.settings.home;if(!h)return;
@@ -263,7 +263,8 @@ async function newPoint(lat,lon,pre){const p=Object.assign({id:uid(),cat:"gipfel
   openPanel(()=>editPointPanel(p,true));
   if(p.hoehe==null){const h=await heightAt(lat,lon);if(h!=null){p.hoehe=h;p.hq="swisstopo";const el=$("#fH");if(el&&!el.value){el.value=h;el.defaultValue=String(h);const q=$("#fHq");if(q)q.textContent="automatisch (swisstopo)";}}}}
 /* Entfernte Kategorien (z. B. «Start / Parkplatz») werden zu «Schöner Ort» */
-function fixCats(){const ch=[];for(const p of S.points)if(!CATS[p.cat]){p.cat="ort";p.mod=Date.now();ch.push(p);}if(ch.length)putMany("points",ch).catch(()=>{});}
+function fixCats(){const ch=[];for(const p of S.points){let c=false;if(!CATS[p.cat]){p.cat="ort";p.mod=Date.now();c=true;}
+    for(const v of p.visits||[])if(!v.id){v.id=vKey(v);c=true;}/* Besuche bekommen eine feste Kennung (ohne Änderungszeit) */if(c)ch.push(p);}if(ch.length)putMany("points",ch).catch(()=>{});}
 /* Android: nach dem Schliessen der Tastatur blieb die Seite teils verschoben/zu hoch – die untere Leiste rutschte aus dem Bild.
    Darum Höhe an das echte Fenster binden und eine verschobene Seite zurücksetzen. */
 function fitViewport(){const h=Math.round((window.visualViewport&&!document.activeElement?.matches?.("input,textarea"))?Math.max(innerHeight,visualViewport.height):innerHeight);
@@ -287,7 +288,7 @@ function editPointPanel(p,isNew){return {title:isNew?"Neuer Ort":"Ort bearbeiten
     $("#fSave",P).onclick=async()=>{p.cat=$("#fCats .on",P).dataset.c;p.name=$("#fName",P).value.trim()||CATS[p.cat].n;const h=parseFloat($("#fH",P).value);
       if(isFinite(h)){if(h!==p.hoehe)p.hq=$("#fHq",P).textContent.startsWith("auto")?"swisstopo":"hand";p.hoehe=Math.round(h);}else p.hoehe=null;
       p.note=$("#fNote",P).value.trim();p.rate={gesamt:starVal(P,"gesamt")};for(const [k] of (CRIT[p.cat]||[]))p.rate[k]=starVal(P,k);
-      const vis=$("#fVis",P);if(vis&&vis.checked)p.visits=[{d:today(),note:""}];
+      const vis=$("#fVis",P);if(vis&&vis.checked)p.visits=[{id:uid(),m:Date.now(),d:today(),note:""}];
       await savePoint(p);toast("Gespeichert");if(isNew){nav.pop();showPoint(p.id,true);}else panelBack();};}};}
 async function addPointPhotos(p,fl){let n=0,bad=0;
   for(const x of fl){progress("Fotos speichern",n,fl.length);try{const id=await storePhoto(x,p.id);p.photos=(p.photos||[]).concat(id);n++;}catch(e){bad++;}}
@@ -332,14 +333,14 @@ async function pointPanel(id){const p=S.points.find(x=>x.id===id);if(p)rememberO
      if($("#vRc",P))$("#vRc",P).onclick=()=>pickRc(x=>{newRc=x;$("#vRc",P).classList.add("on");$("#vRc span",P).textContent="✓ gewählt";});
      $$("[data-rc]",P).forEach(b=>b.onclick=e=>{e.stopPropagation();showGallery([b.dataset.rc],0);});
      const d2=$("#vD2",P);if(d2){$("#vD",P).addEventListener("change",()=>{const d=$("#vD",P).value;if(d){d2.value=addDays(d,1);d2.dataset.ed="1";}});}
-     $("#vAdd",P).onclick=async()=>{const d=$("#vD",P).value;if(!d)return toast("Datum wählen");const v={d,note:$("#vN",P).value.trim()};
+     $("#vAdd",P).onclick=async()=>{const d=$("#vD",P).value;if(!d)return toast("Datum wählen");const v={id:uid(),m:Date.now(),d,note:$("#vN",P).value.trim()};
        if(d2){const b=d2.value;if(b&&b<d)return toast("«Bis» liegt vor «Von»");if(b)v.d2=b;}
        if($("#vP",P)){const pr=parseFloat(String($("#vP",P).value).replace(",","."));if(pr>0)v.price=Math.round(pr*100)/100;if(newRc)v.rc=await storePhoto(newRc,p.id);}
        p.visits=(p.visits||[]).concat(v);$("#vN",P).value="";$("#vN",P).defaultValue="";$("#vD",P).value=$("#vD",P).defaultValue;if(d2)d2.value=d2.defaultValue;newRc=null;await savePoint(p);toast(stay?"Aufenthalt gespeichert":"Besuch gespeichert");refreshPanel();};
-     if($("#vOld",P))$("#vOld",P).onclick=async()=>{p.visits=(p.visits||[]).concat({d:"",note:$("#vN",P).value.trim()});$("#vN",P).value="";$("#vN",P).defaultValue="";await savePoint(p);toast("Früherer Besuch gespeichert");refreshPanel();};
+     if($("#vOld",P))$("#vOld",P).onclick=async()=>{p.visits=(p.visits||[]).concat({id:uid(),m:Date.now(),d:"",note:$("#vN",P).value.trim()});$("#vN",P).value="";$("#vN",P).defaultValue="";await savePoint(p);toast("Früherer Besuch gespeichert");refreshPanel();};
      $("#vN",P).onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("#vAdd",P).click();}};
      $$("[data-delv]",P).forEach(b=>b.onclick=async()=>{const [d,n]=b.dataset.delv.split("|");if(!confirm(d?"Besuch vom "+fmtDate(d)+" löschen?":"Früheren Besuch (ohne Datum) löschen?"))return;
-       const i=p.visits.findIndex(v=>v.d===d&&(v.note||"")===n);if(i>=0)p.visits.splice(i,1);await savePoint(p);refreshPanel();});
+       const i=p.visits.findIndex(v=>v.d===d&&(v.note||"")===n);if(i>=0){p.vDel=(p.vDel||[]).concat(vKey(p.visits[i])).slice(-300);p.visits.splice(i,1);}await savePoint(p);refreshPanel();});
      /* Besuch antippen → direkt bearbeiten (Von, Bis bei Hütten/Camping/Stellplätzen, Notiz) */
      $$("[data-edv]",P).forEach(row=>row.addEventListener("click",e=>{if(e.target.closest("button,a,input")||row.classList.contains("ed"))return;const v=p.visits[+row.dataset.edv];if(!v)return;
        row.classList.add("ed");row.innerHTML=`<div class="vedit">${rng?`<div class="vft"><label><small class="muted">Von</small><input type="date" class="inp" data-e="d" value="${esc(v.d||"")}"></label><label><small class="muted">Bis</small><input type="date" class="inp" data-e="d2" value="${esc(v.d2||"")}"></label></div>`
@@ -353,7 +354,7 @@ async function pointPanel(id){const p=S.points.find(x=>x.id===id);if(p)rememberO
        if(q("rcdel"))q("rcdel").onclick=ev=>{ev.stopPropagation();rcDel=true;q("rcdel").textContent="wird beim Speichern entfernt";q("rc").classList.remove("on");};
        q("x").onclick=ev=>{ev.stopPropagation();refreshPanel();};
        q("ok").onclick=async ev=>{ev.stopPropagation();const d=q("d").value,b=d2?d2.value:"";if(b&&!d)return toast("Für «Bis» zuerst «Von» setzen");if(b&&b<d)return toast("«Bis» liegt vor «Von»");
-         v.d=d;if(b)v.d2=b;else delete v.d2;v.note=q("note").value.trim();
+         v.id=vKey(v);v.m=Date.now();v.d=d;if(b)v.d2=b;else delete v.d2;v.note=q("note").value.trim();
          if(q("price")){const pr=parseFloat(String(q("price").value).replace(",","."));if(pr>0)v.price=Math.round(pr*100)/100;else delete v.price;}
          if(rcDel&&!eRc){if(v.rc)await del("photos",v.rc).catch(()=>{});delete v.rc;}
          if(eRc){const old=v.rc;v.rc=await storePhoto(eRc,p.id);if(old)await del("photos",old).catch(()=>{});}
@@ -393,9 +394,15 @@ async function thumbURL(id){if(thumbs.has(id))return thumbs.get(id);const p=awai
   if(thumbs.size>200){const k=thumbs.keys().next().value;URL.revokeObjectURL(thumbs.get(k));thumbs.delete(k);}return u;}
 /* Vollbild: blättern (wischen, Pfeile), zoomen (zwei Finger, Mausrad, Doppeltipp) */
 let galClose=null;function closeGallery(){if(galClose)galClose();}
+/* Wem gehört ein Foto? Ort (Foto oder Quittung eines Besuchs) oder Tour */
+function photoOwner(id){for(const p of S.points){if(p.del)continue;if((p.photos||[]).includes(id))return {p};const v=(p.visits||[]).find(v=>v.rc===id);if(v)return {p,v,rc:true};}
+  for(const t of S.tours){if(t.del)continue;if((t.photos||[]).some(x=>x.id===id))return {t};}return null;}
+async function removePhoto(id){const o=photoOwner(id);if(o&&o.p){if(o.rc)delete o.v.rc;else o.p.photos=o.p.photos.filter(x=>x!==id);o.p.phDel=(o.p.phDel||[]).concat(id).slice(-200);await savePoint(o.p);}
+  else if(o&&o.t){o.t.photos=o.t.photos.filter(x=>x.id!==id);o.t.phDel=(o.t.phDel||[]).concat(id).slice(-200);await saveTour(o.t);if(typeof setTourPhotoMarks==="function")setTourPhotoMarks(o.t);}
+  try{await del("photos",id);}catch(e){}markDirty();}
 async function showGallery(ids,start,go_){ids=(ids||[]).filter(Boolean);if(!ids.length)return;let i=Math.max(0,Math.min(start||0,ids.length-1)),url="";
   const w=document.createElement("div");w.className="pbig";
-  w.innerHTML=`<img draggable="false" alt=""><div class="gcnt"></div><div class="gcap"></div>${ids.length>1?`<button class="gnav gp" aria-label="Vorheriges">‹</button><button class="gnav gn" aria-label="Nächstes">›</button>`:""}<button class="pbx" aria-label="Schliessen">✕</button>`;
+  w.innerHTML=`<img draggable="false" alt=""><div class="gcnt"></div><div class="gcap"></div>${ids.length>1?`<button class="gnav gp" aria-label="Vorheriges">‹</button><button class="gnav gn" aria-label="Nächstes">›</button>`:""}<button class="pbx" aria-label="Schliessen">✕</button><button class="pbd" aria-label="Foto löschen"><svg><use href="#i-trash"/></svg></button>`;
   document.body.appendChild(w);const img=w.querySelector("img");let s=1,tx=0,ty=0;
   const ap=()=>{img.style.transform=`translate(${tx}px,${ty}px) scale(${s})`;w.classList.toggle("zoomed",s>1.01);};const reset=()=>{s=1;tx=0;ty=0;ap();};
   const show=async()=>{reset();w.querySelector(".gcnt").textContent=ids.length>1?`${i+1} / ${ids.length}`:"";w.querySelector(".gcap").textContent=go_&&go_.cap?go_.cap(i)||"":"";try{const ph=await getOne("photos",ids[i]);if(url)URL.revokeObjectURL(url);url=ph&&ph.blob?URL.createObjectURL(ph.blob):"";img.src=url;}catch(e){}};
@@ -403,6 +410,11 @@ async function showGallery(ids,start,go_){ids=(ids||[]).filter(Boolean);if(!ids.
   const key=e=>{if(e.key==="ArrowRight")go(1);else if(e.key==="ArrowLeft")go(-1);else if(e.key==="Escape")galClose();};document.addEventListener("keydown",key);
   galClose=()=>{document.removeEventListener("keydown",key);if(url)URL.revokeObjectURL(url);w.remove();galClose=null;};
   w.querySelector(".pbx").onclick=e=>{e.stopPropagation();galClose();};
+  /* Foto löschen: aus Ort, Quittung oder Tour entfernen (auch im Drive-Abgleich), dann nächstes zeigen oder schliessen */
+  w.querySelector(".pbd").onclick=async e=>{e.stopPropagation();const id=ids[i];const o=photoOwner(id);
+    if(!confirm(o&&o.rc?"Quittung löschen?":"Foto löschen?"))return;await removePhoto(id);ids.splice(i,1);
+    if(!ids.length){galClose();}else{if(i>=ids.length)i=ids.length-1;show();if(ids.length<2)w.querySelectorAll(".gnav").forEach(b=>b.remove());}
+    toast(o&&o.rc?"Quittung gelöscht":"Foto gelöscht",2000);if(nav.length)refreshPanel();};
   const gp=w.querySelector(".gp"),gn=w.querySelector(".gn");if(gp){gp.onclick=e=>{e.stopPropagation();go(-1);};gn.onclick=e=>{e.stopPropagation();go(1);};}
   const zoomAt=(ns,cx,cy)=>{ns=Math.max(1,Math.min(5,ns));const r=w.getBoundingClientRect(),ox=cx-r.width/2,oy=cy-r.height/2;tx=ox-(ox-tx)*ns/s;ty=oy-(oy-ty)*ns/s;s=ns;if(s<=1.01){s=1;tx=0;ty=0;}ap();};
   w.addEventListener("wheel",e=>{e.preventDefault();zoomAt(s*(e.deltaY<0?1.2:1/1.2),e.clientX,e.clientY);},{passive:false});
@@ -484,9 +496,10 @@ function morePanel(){const it=(id,ic,t,s)=>`<button class="li" data-m="${id}"><s
    ${it("drive","i-sync","Google Drive","Abgleich zwischen PC, Handys und Tablet")}
    ${it("data","i-box","Daten und Sicherung","Sicherung als Datei, Papierkorb, Export")}
    ${it("settings","i-edit","Einstellungen","Zuhause, Speicher, App-Version")}
+   ${it("diag","i-warn","Diagnose","Fehlerprotokoll, Gerät und Speicher – zum Kopieren")}
    ${it("info","i-info","Quellen und Hinweise","swisstopo, SLF, MeteoSchweiz, BRouter")}`,
    after(P){$$("[data-m]",P).forEach(b=>b.onclick=()=>{const m=b.dataset.m;
-     if(m==="gpx")$("#fGpx").click();else if(m==="photos")openPanel(photoImportStart);else if(m==="tcam")tripCam();else if(m==="ibx")openPanel(ibexImportPanel);else if(m==="regions")openPanel(regionsPanel);else if(m==="cond")openPanel(condCenterPanel);
+     if(m==="gpx")$("#fGpx").click();else if(m==="photos")openPanel(photoImportStart);else if(m==="tcam")tripCam();else if(m==="ibx")openPanel(ibexImportPanel);else if(m==="diag")openPanel(diagPanel);else if(m==="regions")openPanel(regionsPanel);else if(m==="cond")openPanel(condCenterPanel);
      else if(m==="home"){const h=S.settings.home;if(!h){closePanel();toast("Lange auf die Karte drücken und «Als Zuhause» wählen",4500);return;}closePanel();map.flyTo(h.lat,h.lon,Math.max(map.z,14));setTimeout(()=>openPanel(homePanel,{half:true}),500);}
      else if(m==="book")openPanel(gipfelbuchPanel);else if(m==="heat"){S.heat=!S.heat;ls("heat",S.heat?"1":"");closePanel();map.render();toast(S.heat?"Heatmap: alle gemachten Touren":"Heatmap aus");}
      else if(m==="tempo")openPanel(tempoPanel);else if(m==="check")openPanel(()=>checklistPanel());else if(m==="admin")showAdmin();else if(m==="drive")openPanel(drivePanel);
@@ -583,7 +596,7 @@ function sharedPhotos(img){const ro=recentOpen();if(!ro){locateOnce();return sca
 
 /* ---------- Service-Worker und Update ---------- */
 let swReg=null,reloading=false;
-function swInit(){if(!("serviceWorker" in navigator))return;navigator.serviceWorker.register("sw.js",{scope:"./",updateViaCache:"none"}).then(r=>{swReg=r;r.update().catch(()=>{});}).catch(e=>console.warn("SW",e));
+function swInit(){if(!("serviceWorker" in navigator))return;navigator.serviceWorker.register("sw.js",{scope:"./",updateViaCache:"none"}).then(r=>{swReg=r;r.update().catch(()=>{});setTimeout(()=>{if(typeof bgSyncSetup==="function")bgSyncSetup();},3000);}).catch(e=>console.warn("SW",e));
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(reloading||!ls("swseen")){ls("swseen","1");return;}reloading=true;toast("Neue Version – wird geladen …");setTimeout(()=>location.reload(),600);});
   if(navigator.serviceWorker.controller)ls("swseen","1");}
 async function checkUpdate(){if(!swReg)return toast("Update nicht möglich (kein Service-Worker)");if(!navigator.onLine)return toast("Kein Internet");toast("Suche Update …");
@@ -610,3 +623,21 @@ function gipfelbuchPanel(){const g=S.points.filter(p=>!p.del&&p.cat==="gipfel"&&
       <small class="muted">${r.n>1?`${r.n}× · zuerst ${fmtVisit(r.first)} · zuletzt ${fmtVisit(r.last)}`:r.last?fmtDate(r.last):"früher, Datum unbekannt"}</small></span><svg class="chev"><use href="#i-back"/></svg></button>`).join("")
       :`<div class="muted">Noch keine Gipfel als besucht markiert. Beim GPX-Import schlägt die App Gipfel am Track vor; oder bei einem Gipfel «Besuch hinzufügen».</div>`}</div>`,
    after(P){$$("[data-gb]",P).forEach(b=>b.onclick=()=>showPoint(b.dataset.gb));}};}
+
+/* ---------- Diagnose: Fehlerprotokoll, Gerät, Speicher (zum Kopieren und Weitergeben) ---------- */
+async function diagInfo(){let est="";try{const e=await navigator.storage.estimate();est=`${MB(e.usage||0)} von ca. ${MB(e.quota||0)}`;}catch(e){}
+  let pers="?";try{pers=navigator.storage&&navigator.storage.persisted?(await navigator.storage.persisted()?"ja":"nein"):"?";}catch(e){}
+  const sw=navigator.serviceWorker&&navigator.serviceWorker.controller?"aktiv":"nicht aktiv",pwa=matchMedia("(display-mode: standalone)").matches?"installiert":"im Browser";
+  return [["App",`BoschorMap v${APP_VERSION} (${pwa})`],["Gerät",navigator.userAgent.replace(/^Mozilla\/5\.0 /,"").slice(0,160)],["Netz",navigator.onLine?"online":"offline"],
+    ["Speicher",est+` · dauerhaft: ${pers}`],["Service-Worker",sw],["Hintergrund",typeof bgState!=="undefined"&&bgState?bgState:"–"],
+    ["Daten",`${S.points.filter(p=>!p.del).length} Orte, ${S.tours.filter(t=>!t.del).length} Touren`],["Letzter Abgleich",ls("lastsync")?fmtDT(+ls("lastsync")):"–"]];}
+async function diagPanel(){const L=(()=>{try{return JSON.parse(localStorage.getItem(ERRLOG)||"[]");}catch(e){return [];}})().slice().reverse(),I=await diagInfo();
+  return {title:"Diagnose",icon:`<svg><use href="#i-warn"/></svg>`,html:`
+   <div class="card"><h3>Gerät und App</h3>${I.map(([k,v])=>`<div class="q"><span class="grow muted">${k}</span><span style="text-align:right;max-width:65%;overflow-wrap:anywhere">${esc(v)}</span></div>`).join("")}</div>
+   <div class="card"><h3>Fehlerprotokoll<span class="grow"></span><small class="muted" style="text-transform:none;letter-spacing:0">${L.length} Einträge</small></h3>
+    ${L.length?L.slice(0,60).map(e=>`<div class="errl"><small class="muted">${fmtDT(e.t)} · ${esc(e.w)}</small><div>${esc(e.m)}</div></div>`).join(""):`<div class="muted">Keine Fehler aufgezeichnet.</div>`}</div>
+   <div class="btns"><button class="btn pri" id="dgCopy"><svg><use href="#i-copy"/></svg>Alles kopieren</button>${L.length?`<button class="btn" id="dgClr"><svg><use href="#i-trash"/></svg>Protokoll leeren</button>`:""}</div>
+   <p class="muted small">Bei einem Problem «Alles kopieren» und den Text in den Chat einfügen – dann ist nachvollziehbar, was passiert ist. Das Protokoll bleibt auf diesem Gerät.</p>`,
+   after(P){$("#dgCopy",P).onclick=async()=>{const t="BoschorMap – Diagnose "+fmtDT(Date.now())+"\n"+I.map(([k,v])=>k+": "+v).join("\n")+"\n\nFehlerprotokoll (neueste zuerst):\n"+(L.map(e=>fmtDT(e.t)+" ["+e.w+"] "+e.m).join("\n")||"keine");
+       try{await navigator.clipboard.writeText(t);toast("Kopiert – im Chat einfügen",2500);}catch(e){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();document.execCommand("copy");a.remove();toast("Kopiert",2000);}};
+     if($("#dgClr",P))$("#dgClr",P).onclick=()=>{if(!confirm("Fehlerprotokoll leeren?"))return;localStorage.removeItem(ERRLOG);refreshPanel();};}};}
