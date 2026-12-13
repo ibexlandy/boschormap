@@ -1,4 +1,4 @@
-BoschorMap – v10.1 (privates Projekt)
+BoschorMap – v11.0 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,10 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v11.0
+- Offline-Download: Bildschirm bleibt während des Downloads wach (solange die App offen ist) – Handy einfach liegen lassen, am besten am Ladekabel.
+- Unterbrochene Downloads (App geschlossen, gewechselt, Bildschirm aus oder Netz weg) gehen beim nächsten Öffnen bzw. sobald wieder Netz da ist automatisch weiter. Von Hand angehaltene bleiben angehalten.
 
 NEU IN v10.1
 - Routenprüfung: Nach der Prüfung ist die Route direkt eingefärbt – alle steilen Abschnitte nach Risiko (rot = hoch, orange = erhöht, gelb = gering) und Schutzgebiete, ohne jeden einzeln anzuklicken. «Zeigen» zoomt hin und hebt den Abschnitt hervor. Kurze Unterbrüche (bis ca. 60 m) zählen nicht mehr als neuer Abschnitt – weniger, aber aussagekräftigere Abschnitte.

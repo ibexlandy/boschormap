@@ -121,10 +121,20 @@ function regionFormPanel(){if(!regionSel)return {title:"Region",html:""};const r
 
 /* ---------- Download: 12 Abrufe gleichzeitig als laufender Strom, Speichern blockweise nebenher, Abbruch jederzeit ---------- */
 async function resumeRegion(id){const T=await tdb();const r=await getOne("regions",id,T);if(!r)return;if(!navigator.onLine)return toast("Kein Internet");r.state="wait";await put("regions",r,T);pumpQueue();refreshPanel();}
-async function pumpQueue(){if(dl)return;const T=await tdb();const R=(await getAll("regions",T)).filter(r=>r.state==="wait").sort((a,b)=>a.created-b.created);if(!R.length){updPill();return;}
-  const r=R[0];dl={id:r.id,stop:false};r.state="run";await put("regions",r,T);updPill(r);refreshRegionsPanel();
+/* Während eines Downloads den Bildschirm wach halten (nur solange die App offen ist) */
+let dlLock=null;async function dlWake(on){try{if(on&&!dlLock&&navigator.wakeLock&&document.visibilityState==="visible"){dlLock=await navigator.wakeLock.request("screen");dlLock.addEventListener("release",()=>{dlLock=null;});}
+  else if(!on&&dlLock){await dlLock.release();dlLock=null;}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")return;if(dl)dlWake(true);else resumeInterrupted();});
+addEventListener("online",()=>setTimeout(resumeInterrupted,1500));
+/* Unterbrochene Downloads (App geschlossen, Bildschirm aus, Netz weg) automatisch fortsetzen – von Hand angehaltene nicht */
+async function resumeInterrupted(){if(dl||!navigator.onLine)return;try{const T=await tdb();const R=(await getAll("regions",T)).filter(r=>r.intr&&(r.state==="paused"||r.state==="err"));
+  if(!R.length)return;for(const r of R){r.state="wait";delete r.errMsg;await put("regions",r,T);}toast(R.length>1?`${R.length} Offline-Downloads werden fortgesetzt`:`Download «${R[0].name}» wird fortgesetzt`,3000);pumpQueue();}catch(e){}}
+async function pumpQueue(){if(dl)return;const T=await tdb();const R=(await getAll("regions",T)).filter(r=>r.state==="wait").sort((a,b)=>a.created-b.created);if(!R.length){updPill();dlWake(false);return;}
+  const r=R[0];dl={id:r.id,stop:false};r.state="run";r.intr=true;await put("regions",r,T);updPill(r);refreshRegionsPanel();dlWake(true);
   try{await downloadRegion(r,T);if(!dl.stop&&!r.noNames){r.state="names";await put("regions",r,T);refreshRegionsPanel();await downloadNames(r,T);if(!dl.stop&&((r.bases||[]).includes("winter")||(r.ovs||[]).includes("ski")))await skiPrefetch(r.bbox);}
-    r.state=dl.stop?"paused":"done";}catch(e){console.warn(e);r.state="err";r.errMsg=e.message;toast("Download unterbrochen: "+e.message,5000);}
+    r.state=dl.stop?"paused":"done";if(dl.stop)r.intr=false;/* von Hand angehalten */}catch(e){console.warn(e);r.state="err";r.errMsg=e.message;
+    if(document.visibilityState==="visible"&&navigator.onLine)toast("Download unterbrochen: "+e.message,5000);}
+  if(r.state==="done")delete r.intr;
   await put("regions",r,T);dl=null;refreshRegionsPanel();updPill();offIndSoon();if(r.state==="done")toast(`«${r.name}» ist offline verfügbar`,4000);pumpQueue();}
 function refreshRegionsPanel(){if(nav.length&&nav[nav.length-1].fn===regionsPanel)refreshPanel();}
 const DL_CONC=12,DL_CHUNK=240;
@@ -349,8 +359,10 @@ async function condCenterPanel(){const s=await metaGet("slf",null),w=await metaG
    after(P){$("#ccGo",P).onclick=async()=>{if(!navigator.onLine)return toast("Kein Internet");await fetchConditions();refreshPanel();};
      $("#ccA",P).onchange=async e=>{ls("autocond",e.target.checked?"1":"0");await bgSyncSetup();refreshPanel();};$("#ccHere",P).onclick=()=>{const c=map.getCenter();openPanel(()=>conditionsPanel(c.lat,c.lon,null,"Kartenmitte"));};}};}
 
-async function bootOffline(){bootPlanEvents();try{const T=await tdb();const R=await getAll("regions",T);for(const r of R)if(r.state==="run"||r.state==="names"){r.state="paused";await put("regions",r,T);}
-    if(R.some(r=>r.state==="paused"||r.state==="err"||r.state==="wait"))setTimeout(()=>toast("Ein Offline-Download ist angehalten – unter Mehr › Offline-Regionen fortsetzen",5000),2500);}catch(e){}
+async function bootOffline(){bootPlanEvents();try{const T=await tdb();const R=await getAll("regions",T);for(const r of R)if(r.state==="run"||r.state==="names"){r.state="paused";r.intr=true;await put("regions",r,T);}
+    if(R.some(r=>r.intr&&(r.state==="paused"||r.state==="err")))setTimeout(()=>{if(navigator.onLine)resumeInterrupted();else toast("Ein Offline-Download ist unterbrochen – er geht weiter, sobald Netz da ist",5000);},2500);
+    else if(R.some(r=>r.state==="wait"))setTimeout(pumpQueue,2500);
+    else if(R.some(r=>r.state==="paused"))setTimeout(()=>toast("Ein Offline-Download ist angehalten – unter Mehr › Offline-Regionen fortsetzen",5000),2500);}catch(e){}
   const hT=(await metaGet("wxh",null)||{}).t||0;const t=Math.min(+ls("condT")||0,hT);if(ls("autocond")!=="0"&&navigator.onLine&&Date.now()-t>6*3600e3)setTimeout(()=>{if(navigator.onLine)fetchConditions(true).catch(()=>{});},4000);}
 
 /* Zeichen oben neben der Zoomstufe: ist der sichtbare Kartenausschnitt (aktuelle Karte, aktuelle Kachel-Zoomstufe) offline gespeichert? */
