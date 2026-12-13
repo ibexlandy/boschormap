@@ -91,21 +91,40 @@ async function syncDrive(quiet){if(syncing)return;if(!gdClient()){if(!quiet)open
     /* nur hochladen, wenn sich gegenüber Drive etwas geändert hat (spart Zeit und Datenvolumen) */
     const same=rem&&rem.app==="boschormap"&&JSON.stringify([data.points,data.tours,data.settings])===JSON.stringify([rem.points,rem.tours,rem.settings]);
     if(!same){P("Daten hochladen …");await gdUpload(GD_DATA,await gzip(JSON.stringify(data)),df&&df.id);}
-    ls("dirty",null);btn.classList.remove("pending");ls("lastsync",Date.now());refreshMarkers();map.render();if(!quiet)toast("Abgeglichen");if(nav.length)refreshPanel();}
+    ls("dirty",null);btn.classList.remove("pending");ls("lastsync",Date.now());gdUsageRefresh().catch(()=>{});refreshMarkers();map.render();if(!quiet)toast("Abgeglichen");if(nav.length)refreshPanel();}
   catch(e){console.warn(e);if(!quiet||!/Anmeldung/.test(e.message))toast(e.message,6000);}
   finally{syncing=false;btn.classList.remove("spin");progressDone();}}
-function drivePanel(){const c=gdClient(),con=gdOk(),last=+ls("lastsync")||0;
+/* ---------- Speicher in Google Drive: von BoschorMap belegt, Kontospeicher, verwaiste Fotos ---------- */
+function photoNeed(){const need=new Set();for(const p of S.points)if(!p.del){for(const id of p.photos||[])need.add(id);for(const v of p.visits||[])if(v.rc)need.add(v.rc);}for(const t of S.tours)if(!t.del)for(const x of t.photos||[])need.add(x.id);return need;}
+async function gdUsageRefresh(){const files=await gdList(),need=photoNeed(),old=Date.now()-864e5,u={t:Date.now(),data:0,tours:0,tn:0,ph:0,pn:0,orph:[],ob:0,other:0};
+  for(const f of files){const b=+f.size||0;if(f.name===GD_DATA)u.data+=b;else if(/^bm_(linie|gpx)_/.test(f.name)){u.tours+=b;u.tn++;}
+    else if(/^bm_foto_/.test(f.name)){const id=f.name.slice(8,-4);u.ph+=b;u.pn++;if(!need.has(id)&&Date.parse(f.modifiedTime||0)<old){u.orph.push(f.id);u.ob+=b;}}else u.other+=b;}
+  try{const a=await(await gd("drive/v3/about?fields=storageQuota")).json();if(a.storageQuota)u.q={use:+a.storageQuota.usage||0,lim:+a.storageQuota.limit||0};}catch(e){}
+  u.on=u.orph.length;localStorage.setItem("bm_gdusage",JSON.stringify(u));return u;}
+function gdUsage(){try{return JSON.parse(localStorage.getItem("bm_gdusage")||"null");}catch(e){return null;}}
+function usageHTML(u){if(!u)return `<p class="muted small">Noch keine Angaben – nach dem nächsten Abgleich oder mit «Aktualisieren».</p>`;
+  const tot=u.data+u.tours+u.ph+u.other,row=(k,v,s)=>`<div class="q"><span class="grow">${k}${s?`<br><small class="muted">${s}</small>`:""}</span><b>${v}</b></div>`;
+  return `${row("Von BoschorMap belegt",MB(tot))}${row("Daten",MB(u.data),"Orte, Touren, Einstellungen")}${row("Touren-Linien und GPX",MB(u.tours),u.tn+" Dateien")}${row("Fotos und Quittungen",MB(u.ph),fmtN(u.pn)+" Stück")}
+   ${u.q&&u.q.lim?`<div class="q"><span class="grow">Google-Konto gesamt<br><small class="muted">alle Dienste dieses Kontos (Drive, Gmail, Fotos)</small></span><b>${MB(u.q.use)} von ${MB(u.q.lim)}</b></div><div class="qbar"><i style="width:${Math.min(100,100*u.q.use/u.q.lim).toFixed(1)}%"></i></div>`:""}
+   <p class="muted small">Stand ${fmtDT(u.t)}</p>`;}
+function drivePanel(){const c=gdClient(),con=gdOk(),last=+ls("lastsync")||0,u=gdUsage();
   return {title:"Google Drive",icon:`<svg><use href="#i-sync"/></svg>`,html:`
    <div class="note">BoschorMap verwendet ein <b>eigenes Google-Konto</b> und ein eigenes Google-Cloud-Projekt – getrennt von IbexMap. Die Daten liegen im versteckten App-Ordner dieses Kontos.</div>
    <div class="card"><h3>Einrichtung (einmal pro Gerät)</h3><label class="f">OAuth-Client-ID</label><input class="inp" id="gC" value="${esc(c)}" placeholder="…apps.googleusercontent.com" autocomplete="off" spellcheck="false">
     <p class="muted small">Weiterleitungs-URI für die Google Cloud: <b>${esc(GD_REDIRECT())}</b></p><button class="btn pri full" id="gSave">Speichern und verbinden</button></div>
    ${c?`<div class="card"><h3>Status</h3><p>${con?"Verbunden":"Nicht angemeldet"}${ls("gmail")?` als <b>${esc(ls("gmail"))}</b>`:""}<br><small class="muted">Letzter Abgleich: ${last?fmtDT(last):"noch nie"}</small></p>
     <div class="btns"><button class="btn pri" id="gSync"><svg><use href="#i-sync"/></svg>Jetzt abgleichen</button><button class="btn" id="gSw">Konto wechseln</button></div>
-    <label class="tg" style="margin-top:8px"><span>Automatisch abgleichen (nach Änderungen und beim Start)</span><span class="sw2"><input type="checkbox" id="gA"${ls("autosync")!=="0"?" checked":""}><i></i></span></label></div>`:""}`,
+    <label class="tg" style="margin-top:8px"><span>Automatisch abgleichen (nach Änderungen und beim Start)</span><span class="sw2"><input type="checkbox" id="gA"${ls("autosync")!=="0"?" checked":""}><i></i></span></label></div>
+   <div class="card"><h3>Speicher in Google Drive</h3>${usageHTML(u)}
+    <div class="btns"><button class="btn" id="gUse"><svg><use href="#i-sync"/></svg>Aktualisieren</button>${u&&u.on?`<button class="btn" id="gOrph"><svg><use href="#i-trash"/></svg>${u.on} verwaiste Foto${u.on>1?"s":""} löschen (${MB(u.ob)})</button>`:""}</div>
+    ${u&&u.on?`<p class="muted small">Verwaist: Fotos auf Drive, die zu keinem Ort, keiner Tour und keiner Quittung mehr gehören (älter als 1 Tag).</p>`:""}</div>`:""}`,
    after(P){$("#gSave",P).onclick=()=>{const v=$("#gC",P).value.trim();if(v&&!/\.apps\.googleusercontent\.com$/.test(v))return toast("Das sieht nicht nach einer Client-ID aus");ls("gclient",v||null);ls("gconn",null);
        $("#bSync").hidden=!v;if(v)syncDrive(false);else refreshPanel();};
      const s=$("#gSync",P);if(s)s.onclick=()=>syncDrive(false);const w=$("#gSw",P);if(w)w.onclick=()=>{ls("gmail",null);ls("gconn",null);gdToken=null;tokSave(null);gdAuth(true);};
-     const a=$("#gA",P);if(a)a.onchange=()=>ls("autosync",a.checked?"1":"0");}};}
+     const a=$("#gA",P);if(a)a.onchange=()=>ls("autosync",a.checked?"1":"0");
+     const gu=$("#gUse",P);if(gu)gu.onclick=async()=>{if(!navigator.onLine)return toast("Kein Internet");gu.disabled=true;try{await gdAuth();await gdUsageRefresh();refreshPanel();}catch(e){toast("Drive: "+e.message,4000);gu.disabled=false;}};
+     const go=$("#gOrph",P);if(go)go.onclick=async()=>{const u=gdUsage();if(!u||!u.on)return;if(!confirm(`${u.on} verwaiste Foto${u.on>1?"s":""} auf Google Drive löschen (${MB(u.ob)})? Fotos von Orten, Touren und Quittungen bleiben.`))return;
+       go.disabled=true;try{await gdAuth();const fresh=await gdUsageRefresh();let n=0;for(const id of fresh.orph){progress("Verwaiste Fotos löschen",n,fresh.on);await gdDel(id);n++;}progressDone();await gdUsageRefresh();toast(`${n} Foto${n>1?"s":""} gelöscht`,2500);refreshPanel();}catch(e){progressDone();toast("Drive: "+e.message,4000);}};}};}
 
 /* ---------- Sicherung als Datei, Papierkorb, Export ---------- */
 function dataPanel(){const cut=Date.now()-30*864e5;const trash=[...S.points.filter(p=>p.del&&p.del>cut).map(p=>({k:"p",x:p})),...S.tours.filter(t=>t.del&&t.del>cut).map(t=>({k:"t",x:t}))].sort((a,b)=>b.x.del-a.x.del);

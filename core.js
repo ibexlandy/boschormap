@@ -8,7 +8,7 @@ addEventListener("error",e=>logErr("Skript",(e.message||"")+(e.filename?` (${e.f
 addEventListener("unhandledrejection",e=>{const r=e.reason;logErr("Ablauf",r&&(r.message||r.name)?(r.name&&r.name!=="Error"?r.name+": ":"")+(r.message||""):String(r));});
 {const w=console.warn.bind(console),er=console.error.bind(console),f=a=>a.map(x=>x&&x.message?x.message:typeof x==="object"?JSON.stringify(x):String(x)).join(" ");
   console.warn=(...a)=>{logErr("Warnung",f(a));w(...a);};console.error=(...a)=>{logErr("Fehler",f(a));er(...a);};}
-const APP_VERSION="11.0";
+const APP_VERSION="11.1";
 const LSP="bm_";            /* eigenes localStorage-Präfix – getrennt von IbexMap auf derselben Herkunft */
 const DBN="boschormap",TDBN="boschormap-tiles";
 
@@ -43,7 +43,7 @@ const STAY_CATS=["wild","stell","camp"],RANGE_CATS=STAY_CATS.concat("huette");/*
 const nightsOf=v=>v.d&&v.d2?Math.round((new Date(v.d2+"T12:00")-new Date(v.d+"T12:00"))/864e5):0;
 const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
 const fmtDT=t=>{const d=new Date(t);return `${String(d.getDate()).padStart(2,"0")}.${String(d.getMonth()+1).padStart(2,"0")}.${d.getFullYear()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;};
-const MB=b=>b<1e6?fmtN(b/1024)+" KB":fmtN(b/1048576,1)+" MB";
+const MB=b=>b<1e6?fmtN(b/1024)+" KB":b>=1073741824?fmtN(b/1073741824,1)+" GB":fmtN(b/1048576,1)+" MB";
 
 /* ---------- Geometrie ---------- */
 const RAD=Math.PI/180;

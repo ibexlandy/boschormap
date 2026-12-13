@@ -1,4 +1,4 @@
-BoschorMap – v11.0 (privates Projekt)
+BoschorMap – v11.1 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,10 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v11.1
+- Mehr › Google Drive › «Speicher in Google Drive»: wie viel BoschorMap belegt (Daten, Touren-Linien/GPX, Fotos und Quittungen mit Anzahl) und der Speicher des ganzen Google-Kontos. Wird nach jedem Abgleich aufgefrischt, «Aktualisieren» holt es sofort.
+- Verwaiste Fotos (auf Drive, aber zu keinem Ort, keiner Tour und keiner Quittung mehr gehörend, älter als 1 Tag) lassen sich dort mit einem Knopf löschen.
 
 NEU IN v11.0
 - Offline-Download: Bildschirm bleibt während des Downloads wach (solange die App offen ist) – Handy einfach liegen lassen, am besten am Ladekabel.
