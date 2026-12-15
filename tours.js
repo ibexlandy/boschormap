@@ -350,7 +350,8 @@ async function planProfile(){const ps=planState;if(!ps)return;const L=planLine()
     ps.prof=prof;ps.profFor=key;ps.up=Math.round(up);ps.down=Math.round(dn);}catch(e){}refreshPlanPanel();}
 function drawPlan(c,m){const ps=planState;if(!ps)return;const col=ARTS[ps.art].c;
   ps.segs.forEach((L,i)=>{if(!L||L.length<2)return;c.beginPath();L.forEach((p,k)=>{const q=m.project(p[0],p[1]);k?c.lineTo(q.x,q.y):c.moveTo(q.x,q.y);});
-    c.lineJoin=c.lineCap="round";c.setLineDash([]);c.strokeStyle="#fff";c.lineWidth=8;c.stroke();c.strokeStyle=col;c.lineWidth=4.5;if(L._m==="luft"||L._fb)c.setLineDash([10,8]);c.stroke();c.setLineDash([]);});}
+    /* halbtransparent und ohne weissen Rand: Wegsignatur (gelb, weiss-rot-weiss, weiss-blau-weiss) bleibt sichtbar */
+    c.lineJoin=c.lineCap="round";c.save();c.globalAlpha=0.5;c.strokeStyle=col;c.lineWidth=6;if(L._m==="luft"||L._fb)c.setLineDash([10,8]);c.stroke();c.restore();});}
 function refreshPlanPanel(){if(nav.length&&nav[nav.length-1].fn===planPanel)refreshPanel();else if(planState&&!nav.length)openPanel(planPanel,{half:true});}
 function planPanel(){const ps=planState;if(!ps)return {title:"Planen",html:`<div class="empty">Keine Planung offen</div>`};const t=tempoFor(ps.art);const fac=(S.settings.tempoFactor||{})[ps.art]||1;
   const est=ps.up!=null?estTime(ps.dist/1000,ps.up,ps.down,t):null;

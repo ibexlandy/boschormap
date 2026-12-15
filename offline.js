@@ -333,14 +333,22 @@ function nowHTML(sts,cache,loading){if(!sts)return `<div class="card"><h3><svg><
 /* ---------- Bulletin und Wetter zusammen holen ---------- */
 /* auto: beim Öffnen – ohne Messwerte (die bleiben beim Knopf), Fehler nur kurz melden */
 let condBusy=false;
-async function fetchConditions(auto){if(condBusy)return;condBusy=true;let ok=0;const err=(w,e)=>{if(!auto)toast(w+": "+e.message,4000);};
-  try{progress("Lawinenbulletin laden",0,0,"SLF");try{await fetchBulletin();ok++;}catch(e){err("Bulletin",e);}
-  try{await fetchWeather(s=>progress("Wetter laden",0,0,"MeteoSchweiz: "+s));ok++;}catch(e){err("Wetter",e);}
-  try{await fetchHourlyAll();}catch(e){err("Tagesverlauf",e);}
-  if(!auto){try{progress("Messwerte laden",0,0,"SwissMetNet");await fetchNowAll();}catch(e){err("Messwerte",e);}}}
+/* Jeder Teil hat seine eigene Zeit: beim Öffnen wird nur geladen, was älter als 6 Stunden ist;
+   ein fehlgeschlagener Teil wird frühestens nach 30 Minuten wieder versucht (nicht bei jedem Öffnen). */
+const COND_MAXAGE=6*3600e3,COND_RETRY=30*60e3;
+async function condAges(){const age=x=>x?Date.now()-x:1e15;return {slf:age(((await metaGet("slf",null))||{}).t),wx:age(((await metaGet("wx",null))||{}).t),wxh:age(((await wxhGet())||{}).t)};}
+const condFailOk=k=>Date.now()-(+ls("condFail_"+k)||0)>COND_RETRY;
+async function condNeeds(){const a=await condAges();return ["slf","wx","wxh"].filter(k=>a[k]>COND_MAXAGE&&condFailOk(k));}
+async function fetchConditions(auto){if(condBusy)return;const need=auto?await condNeeds():["slf","wx","wxh"];if(!need.length)return;condBusy=true;const fail=[];
+  const err=(k,w,e)=>{fail.push(w);ls("condFail_"+k,Date.now());logErr(auto?"Automatisch":"Aktualisieren",w+": "+e.message);if(!auto)toast(w+": "+e.message,4000);};
+  const okk=k=>ls("condFail_"+k,null);
+  try{if(need.includes("slf")){progress("Lawinenbulletin laden",0,0,"SLF");try{await fetchBulletin();okk("slf");}catch(e){err("slf","Bulletin",e);}}
+    if(need.includes("wx")){try{await fetchWeather(s=>progress("Wetter laden",0,0,"MeteoSchweiz: "+s));okk("wx");}catch(e){err("wx","Wetter",e);}}
+    if(need.includes("wxh")||need.includes("wx")){try{await fetchHourlyAll();const c=(await wxhGet())||{run:null,pts:{}};c.t=Date.now();await metaSet("wxh",c);wxhMem=c;okk("wxh");}catch(e){err("wxh","Tagesverlauf",e);}}
+    if(!auto){try{progress("Messwerte laden",0,0,"SwissMetNet");await fetchNowAll();}catch(e){err("now","Messwerte",e);}}}
   finally{progressDone();condBusy=false;}
-  if(ok===2){ls("condT",Date.now());toast(auto?"Bulletin, Wetter und Tagesverlauf aktualisiert":"Bulletin und Wetter gespeichert",auto?2200:2500);}
-  else if(auto&&ok<2)toast("Automatisches Aktualisieren unvollständig – später nochmals",3500);
+  if(!fail.length){ls("condT",Date.now());if(!auto)toast("Bulletin und Wetter gespeichert",2500);}
+  else if(auto)toast(fail.join(" und ")+" nicht geladen – nächster Versuch in 30 Minuten",3500);
   if(typeof refreshPanel==="function"&&$("#ccGo"))refreshPanel();}
 /* Aktualisieren im Hintergrund (Service-Worker «periodicsync», nur Chrome/Android bei installierter App) */
 let bgState="";
@@ -363,7 +371,7 @@ async function bootOffline(){bootPlanEvents();try{const T=await tdb();const R=aw
     if(R.some(r=>r.intr&&(r.state==="paused"||r.state==="err")))setTimeout(()=>{if(navigator.onLine)resumeInterrupted();else toast("Ein Offline-Download ist unterbrochen – er geht weiter, sobald Netz da ist",5000);},2500);
     else if(R.some(r=>r.state==="wait"))setTimeout(pumpQueue,2500);
     else if(R.some(r=>r.state==="paused"))setTimeout(()=>toast("Ein Offline-Download ist angehalten – unter Mehr › Offline-Regionen fortsetzen",5000),2500);}catch(e){}
-  const hT=(await metaGet("wxh",null)||{}).t||0;const t=Math.min(+ls("condT")||0,hT);if(ls("autocond")!=="0"&&navigator.onLine&&Date.now()-t>6*3600e3)setTimeout(()=>{if(navigator.onLine)fetchConditions(true).catch(()=>{});},4000);}
+  if(ls("autocond")!=="0"&&navigator.onLine&&(await condNeeds()).length)setTimeout(()=>{if(navigator.onLine)fetchConditions(true).catch(()=>{});},4000);}
 
 /* Zeichen oben neben der Zoomstufe: ist der sichtbare Kartenausschnitt (aktuelle Karte, aktuelle Kachel-Zoomstufe) offline gespeichert? */
 let offIndT=0,offIndS=null;

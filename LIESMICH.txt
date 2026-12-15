@@ -1,4 +1,4 @@
-BoschorMap – v12.0 (privates Projekt)
+BoschorMap – v12.1 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,10 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v12.1
+- Planen: die Linie ist halbtransparent (ohne weissen Rand) – der Weg darunter mit seiner Markierung (gelb, weiss-rot-weiss, weiss-blau-weiss) bleibt sichtbar. Gespeicherte Touren bleiben kräftig.
+- Automatisches Aktualisieren beim Öffnen: Bulletin, Prognose und Tagesverlauf haben je ihre eigene Zeit – geladen wird nur, was älter als 6 Stunden ist; ist alles aktuell, erscheint keine Ladeanzeige. Schlägt ein Teil fehl, wird er frühestens nach 30 Minuten wieder versucht (vorher wurde dann bei jedem Öffnen alles neu geladen). Fehler stehen im Fehlerprotokoll (Mehr › Diagnose).
 
 NEU IN v12.0
 - Planen wie in der swisstopo-App: auf dem Handy neue Punkte mit langem Drücken setzen (kurzes Vibrieren). Kurzes Antippen fügt nur noch auf der Linie einen Zwischenpunkt ein – so lässt sich die Karte beim Planen frei verschieben und zoomen. Umstellbar in den Planungsdetails («Punkte mit kurzem Antippen setzen»). Am PC weiterhin Klick.
