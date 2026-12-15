@@ -1,4 +1,4 @@
-BoschorMap – v11.1 (privates Projekt)
+BoschorMap – v12.0 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,14 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v12.0
+- Planen wie in der swisstopo-App: auf dem Handy neue Punkte mit langem Drücken setzen (kurzes Vibrieren). Kurzes Antippen fügt nur noch auf der Linie einen Zwischenpunkt ein – so lässt sich die Karte beim Planen frei verschieben und zoomen. Umstellbar in den Planungsdetails («Punkte mit kurzem Antippen setzen»). Am PC weiterhin Klick.
+- Planen auf dem Handy: das Fenster ist beim Zeichnen nur noch eine schmale Leiste (Art, «am Weg/Luftlinie», Rückgängig/Speichern/Beenden) – Distanz, Aufstieg und Zeit stehen in der Titelzeile. Alle Details (Profil, Steilheit, Lawinen-Check, Tempo, GPX) beim Hochziehen oder Antippen der Art.
+- Planen: erkennt grosse Umwege (Weg über 2.2× so lang wie die Luftlinie) – meist fehlt der Pfad in den Kartendaten. Hinweis mit «Dieses Stück als Luftlinie».
+- Route anpassen: Zwischenpunkt einfügen durch Antippen der Linie – die Trefferfläche ist auf dem Handy doppelt so gross. Punkte ziehen = verschieben, Punkt antippen = entfernen oder Linie für dieses Stück wählen.
+- Karte: eine ungültige Ansicht («Zoom NaN», leere Karte) wird abgefangen – die Karte bleibt bei der letzten gültigen Ansicht; der Fall wird im Fehlerprotokoll (Mehr › Diagnose) mit Herkunft vermerkt.
+- ÖV-Haltestellen (Bahn, Bus, Seilbahn, Schiff; Bundesamt für Verkehr) einblendbar: im Filter unter «Weitere Anzeigen» oder unter Ebenen. Sichtbar ab Zoom 12; auch in Offline-Regionen wählbar.
 
 NEU IN v11.1
 - Mehr › Google Drive › «Speicher in Google Drive»: wie viel BoschorMap belegt (Daten, Touren-Linien/GPX, Fotos und Quittungen mit Anzahl) und der Speicher des ganzen Google-Kontos. Wird nach jedem Abgleich aufgefrischt, «Aktualisieren» holt es sofort.

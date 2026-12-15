@@ -8,7 +8,7 @@ addEventListener("error",e=>logErr("Skript",(e.message||"")+(e.filename?` (${e.f
 addEventListener("unhandledrejection",e=>{const r=e.reason;logErr("Ablauf",r&&(r.message||r.name)?(r.name&&r.name!=="Error"?r.name+": ":"")+(r.message||""):String(r));});
 {const w=console.warn.bind(console),er=console.error.bind(console),f=a=>a.map(x=>x&&x.message?x.message:typeof x==="object"?JSON.stringify(x):String(x)).join(" ");
   console.warn=(...a)=>{logErr("Warnung",f(a));w(...a);};console.error=(...a)=>{logErr("Fehler",f(a));er(...a);};}
-const APP_VERSION="11.1";
+const APP_VERSION="12.0";
 const LSP="bm_";            /* eigenes localStorage-Präfix – getrennt von IbexMap auf derselben Herkunft */
 const DBN="boschormap",TDBN="boschormap-tiles";
 
@@ -103,7 +103,8 @@ const OVERLAYS={
   ski:{n:"Skitourenrouten",ids:["ch.swisstopo-karto.skitouren"],max:17,op:0.9,kb:3,from:11},
   wander:{n:"Wanderwege",ids:["ch.swisstopo.swisstlm3d-wanderwege"],max:18,op:0.9,kb:3,from:11},
   velo:{n:"Velorouten",ids:["ch.astra.veloland"],max:18,op:0.85,kb:2,from:8},
-  mtb:{n:"Mountainbike-Routen",ids:["ch.astra.mountainbikeland"],max:18,op:0.85,kb:2,from:8}};
+  mtb:{n:"Mountainbike-Routen",ids:["ch.astra.mountainbikeland"],max:18,op:0.85,kb:2,from:8},
+  oev:{n:"ÖV-Haltestellen",ids:["ch.bav.haltestellen-oev"],max:18,op:1,kb:2,from:12}};
 const layerUrl=(id,f)=>WMTS.replace("{L}",id).replace("{F}",f||"png");
 
 /* ---------- Kategorien und Tourarten ---------- */

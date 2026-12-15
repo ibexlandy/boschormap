@@ -61,9 +61,13 @@ class Map_{
   getZoom(){return this.z;}
   /* Ansicht so begrenzen, dass der Bildschirm nie über den Kartenrand hinausragt (kein Grau) */
   minZ(){const b=this.o.bounds;if(!b)return this.o.minZoom;const dx=lonX(b[3])-lonX(b[1]),dy=latY(b[0])-latY(b[2]);return Math.max(this.o.minZoom,Math.log2(Math.max(this.w/(dx*TS),this.h/(dy*TS))));}
-  clampView(){const b=this.o.bounds;this.z=Math.max(this.minZ(),Math.min(this.o.maxZoom,this.z));if(!b)return;
+  /* Schutz: ungültige Ansicht (NaN/Unendlich) nie übernehmen – letzte gültige wiederherstellen und im Fehlerprotokoll vermerken */
+  _okView(){if(isFinite(this.z)&&isFinite(this.cx)&&isFinite(this.cy)){this._last={z:this.z,cx:this.cx,cy:this.cy};return true;}
+    const l=this._last||{z:8,cx:0.5228,cy:0.3540};if(typeof logErr==="function")logErr("Karte",`Ungültige Ansicht verworfen (z=${this.z}, x=${this.cx}, y=${this.cy}) ${(new Error().stack||"").split("\n").slice(2,6).map(x=>x.trim().replace(/^at /,"").replace(/https?:\/\/[^/]+\/[^/]+\//,"")).join(" < ")}`);
+    if(this.anim){cancelAnimationFrame(this.anim.id);this.anim=null;}this.z=l.z;this.cx=l.cx;this.cy=l.cy;return false;}
+  clampView(){this._okView();const b=this.o.bounds;this.z=Math.max(this.minZ(),Math.min(this.o.maxZoom,this.z));if(!b){this._okView();return;}
     const S=this.S,hw=this.w/2/S,hh=this.h/2/S;const x0=lonX(b[1])+hw,x1=lonX(b[3])-hw,y0=latY(b[2])+hh,y1=latY(b[0])-hh;
-    this.cx=x0>x1?(x0+x1)/2:Math.max(x0,Math.min(x1,this.cx));this.cy=y0>y1?(y0+y1)/2:Math.max(y0,Math.min(y1,this.cy));}
+    this.cx=x0>x1?(x0+x1)/2:Math.max(x0,Math.min(x1,this.cx));this.cy=y0>y1?(y0+y1)/2:Math.max(y0,Math.min(y1,this.cy));this._okView();}
   setView(lat,lon,z){this.stop();this.cx=lonX(lon);this.cy=latY(lat);if(z!=null)this.z=z;this.clampView();this.render();this.moved();}
   project(lat,lon){const S=this.S;return {x:(lonX(lon)-this.cx)*S+this.w/2,y:(latY(lat)-this.cy)*S+this.h/2};}
   unproject(px,py){const S=this.S;return {lat:yLat(this.cy+(py-this.h/2)/S),lon:xLon(this.cx+(px-this.w/2)/S)};}
@@ -89,7 +93,7 @@ class Map_{
   /* render(true) = nur Kamera bewegt (Verschieben/Zoomen). Dann wird das zuletzt gezeichnete Linienbild nur verschoben/skaliert
      statt alle Linien neu zu zeichnen; nach kurzer Ruhe (oder spätestens alle 300 ms) folgt ein vollständiges Neuzeichnen. */
   render(cam){if(!cam)this._full=true;if(this.raf)return;this.raf=requestAnimationFrame(()=>{this.raf=0;this.draw();});}
-  draw(){for(const l of this.layers)l.render(this);
+  draw(){if(!isFinite(this.z)||!isFinite(this.cx)||!isFinite(this.cy))this._okView();for(const l of this.layers)l.render(this);
     const c=this.cv.getContext("2d");const lc=this._lc,now=performance.now();
     if(!this._full&&lc&&lc.w===this.cv.width&&lc.h===this.cv.height&&now-lc.t<700&&Math.abs(this.z-lc.z)<1.5){
       const S=this.S,k=S/lc.S,dx=(lc.cx-this.cx)*S+this.w/2-this.w/2*k,dy=(lc.cy-this.cy)*S+this.h/2-this.h/2*k;

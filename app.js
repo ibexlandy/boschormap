@@ -23,13 +23,14 @@ function openPanel(fn,o){nav.push({fn,o:o||{}});renderPanel();const sh=$("#sheet
   try{if(!(history.state&&history.state.bm))history.pushState({bm:1},"");}catch(e){}}
 function replacePanel(fn,o){if(!nav.length)return openPanel(fn,o);nav[nav.length-1]={fn,o:o||{}};renderPanel();}
 function panelBack(){nav.pop();if(!nav.length)return closePanel();renderPanel();}
-function closePanel(fromPop){nav.length=0;ls("openItem",null);clearTemp();if(S._steep||S._chk){S._steep=null;S._chk=null;map.render();}const sh=$("#sheet");sh.classList.remove("open","half");sh.setAttribute("aria-hidden","true");document.body.classList.remove("so");$("#panel").innerHTML="";
+function sheetFull(on){const sh=$("#sheet");if(!sh.classList.contains("canhalf"))return;sh.classList.toggle("half",!on);ls("sheetFull",on?"1":"0");}
+function closePanel(fromPop){document.body.classList.remove("planning");nav.length=0;ls("openItem",null);clearTemp();if(S._steep||S._chk){S._steep=null;S._chk=null;map.render();}const sh=$("#sheet");sh.classList.remove("open","half");sh.setAttribute("aria-hidden","true");document.body.classList.remove("so");$("#panel").innerHTML="";
   $$("#bar button").forEach(b=>b.classList.remove("on"));
   if(selTour&&!planState){selTour=null;map.render();removeProfDot();}if(selPoint){selPoint=null;refreshMarkers();}}
 window.addEventListener("popstate",()=>{if($(".pbig")){closeGallery();try{history.pushState({bm:1},"");}catch(e){}return;}
   if(!nav.length)return;if(nav.length>1){nav.pop();renderPanel();try{history.pushState({bm:1},"");}catch(e){}}else closePanel(true);});
 async function renderPanel(){const top=nav[nav.length-1];if(!top)return;const P=$("#panel");let r;const keep=top.o.keepScroll?[...$$("input,textarea",P)].filter(e=>e.dataset.ed&&e.id&&e.type!=="file"&&e.type!=="checkbox"&&e.value!==e.defaultValue).map(e=>[e.id,e.value]):[];const fid=top.o.keepScroll&&document.activeElement&&P.contains(document.activeElement)?document.activeElement.id:null;try{r=await top.fn();}catch(e){console.error(e);r={title:"Fehler",html:`<div class="card">${esc(e.message)}</div>`};}
-  if(nav[nav.length-1]!==top)return;const half=!!(top.o.half||r.half)&&ls("sheetFull")!=="1";$("#sheet").classList.toggle("half",half);$("#sheet").classList.toggle("canhalf",!!(top.o.half||r.half));
+  if(nav[nav.length-1]!==top)return;document.body.classList.toggle("planning",!!r.planning);const half=!!(top.o.half||r.half)&&ls("sheetFull")!=="1";$("#sheet").classList.toggle("half",half);$("#sheet").classList.toggle("canhalf",!!(top.o.half||r.half));
   P.innerHTML=`${top.o.half||r.half?`<button class="grab" aria-label="${half?"Grösser":"Kleiner"}"><i></i></button>`:""}<div class="ph">${nav.length>1?`<button class="ib" data-hdr="back" aria-label="Zurück"><svg><use href="#i-back"/></svg></button>`:""}<h2>${r.icon||""}<span>${esc(r.title||"")}</span></h2>${r.tools||""}<button class="ib" data-hdr="close" aria-label="Schliessen"><svg><use href="#i-close"/></svg></button></div><div class="pb">${r.html||""}</div>${r.foot?`<div class="pfoot">${r.foot}</div>`:""}`;
   P.querySelector('[data-hdr="close"]').onclick=()=>r.onClose?r.onClose():closePanel();const gb=P.querySelector(".grab");
   if(gb){const tog=()=>{const full=$("#sheet").classList.toggle("half")===false;ls("sheetFull",full?"1":"0");gb.setAttribute("aria-label",full?"Kleiner":"Grösser");};gb.onclick=tog;
@@ -49,7 +50,7 @@ function refreshPanel(){if(nav.length){nav[nav.length-1].o.keepScroll=true;rende
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$(".pbig")&&nav.length&&!e.target.closest("input,textarea"))panelBack();});
 
 /* Höhe, die ein halbes Panel auf dem Handy über der Karte belegt */
-const sheetPad=()=>innerWidth<900?Math.round(($("#mapWrap").clientHeight)*(ls("sheetFull")==="1"?0.2:0.62)):0;
+const sheetPad=()=>innerWidth<900?Math.round(($("#mapWrap").clientHeight)*(ls("sheetFull")==="1"?0.2:document.body.classList.contains("planning")?0.3:0.62)):0;
 const sheetPadR=()=>innerWidth>=900?510:0;
 /* ---------- Sterne ---------- */
 function starsHTML(v,key,ro){v=+v||0;let s=`<span class="stars${ro?" ro":""}"${key?` data-stars="${key}"`:""}>`;for(let i=1;i<=5;i++)s+=ro?`<svg class="${i<=v?"on":""}" style="color:${i<=v?"#e0a100":"#c9ced3"}"><use href="#i-star"/></svg>`:`<button type="button" class="${i<=v?"on":""}" data-v="${i}" aria-label="${i} Sterne"><svg><use href="#i-star"/></svg></button>`;return s+"</span>";}
@@ -133,7 +134,7 @@ function panelDirty(){return [...$$("#panel input:not([type=checkbox]):not([type
 document.addEventListener("input",e=>{const t=e.target;if(t&&t.closest&&t.closest("#panel")&&t.dataset)t.dataset.ed="1";},true);
 function onMarkerClick(e){const mk=e.marker;if(mk&&mk.home&&!regionSel&&!planState){openPanel(homePanel,{half:true});return;}if(regionSel){if(regionSel.shape==="poly"&&!mk.pv)polyClick(e);return;}if(planState&&mk.pid){const p=S.points.find(x=>x.id===mk.pid);if(p)return planClick({lat:p.lat,lon:p.lon,pid:p.id});}
   if(mk.onClick)return mk.onClick(e);if(mk.pid)showPoint(mk.pid);}
-function onLongPress(e,again){if(planState||placing||regionSel)return;const lat=e.lat,lon=e.lon;setTemp(lat,lon,true);
+function onLongPress(e,again){if(planState&&!placing){planClick(Object.assign({},e,{long:true}));return;}if(placing||regionSel)return;const lat=e.lat,lon=e.lon;setTemp(lat,lon,true);
   (again?replacePanel:openPanel)(async()=>({title:"Ort auf der Karte",half:true,html:`<div class="card"><div class="muted">${lat.toFixed(5)}, ${lon.toFixed(5)} · <span id="lpH">Höhe …</span></div><div class="muted small" style="margin-top:4px">Rote Nadel ziehen, um die Stelle genau zu setzen</div></div>
     <div class="btns"><button class="btn pri" id="lpP"><svg><use href="#i-pin"/></svg>Punkt hier setzen</button><button class="btn" id="lpR"><svg><use href="#i-flag"/></svg>Tour von hier planen</button>
     <button class="btn" id="lpW"><svg><use href="#i-sun"/></svg>Wetter & Bulletin</button><button class="btn" id="lpHome"><svg><use href="#i-home"/></svg>${S.settings.home?"Zuhause hierher":"Als Zuhause"}</button></div>
@@ -234,10 +235,12 @@ function filterPanel(){const h=hiddenCats(),cnt=k=>S.points.filter(p=>!p.del&&p.
   return {title:"Auf der Karte anzeigen",icon:`<svg><use href="#i-filter"/></svg>`,html:`
    ${groups.map(([t,ks])=>`<div class="card"><h3>${t}</h3><div class="fltg">${ks.map(k=>`<button class="flt${h.includes(k)?"":" on"}" data-k="${k}">${catIc(k)}<span>${CATS[k].n}<small>${cnt(k)}</small></span></button>`).join("")}</div></div>`).join("")}
    <div class="btns"><button class="btn" id="fltAll">Alle zeigen</button><button class="btn" id="fltBerg">Nur Berg</button><button class="btn" id="fltCamp">Nur Übernachten</button></div>
+   <div class="card"><h3>Weitere Anzeigen</h3><label class="tg"><span>ÖV-Haltestellen<br><small class="muted">Bahn, Bus, Seilbahn, Schiff – ab Zoom 12 (Bundesamt für Verkehr)</small></span><span class="sw2"><input type="checkbox" id="fltOev"${(viewPrefs().ov||{}).oev?" checked":""}><i></i></span></label></div>
    <label class="tg card"><span>Nahe Punkte gruppieren<br><small class="muted">bis Zoom ${CLU_MAXZ-1}; Antippen zoomt hinein</small></span><span class="sw2"><input type="checkbox" id="fltClu"${cluOn()?" checked":""}><i></i></span></label><span id="fltOk" hidden></span>`,
    after(P){const set=hc=>{const v=viewPrefs();v.hideCats=hc;saveViewPrefs(v);refreshMarkers();refreshPanel();};
      $$("[data-k]",P).forEach(b=>b.onclick=()=>{const k=b.dataset.k,cur=hiddenCats();set(cur.includes(k)?cur.filter(x=>x!==k):cur.concat(k));});
      $("#fltAll",P).onclick=()=>set([]);$("#fltBerg",P).onclick=()=>set(["wild","stell","camp"]);$("#fltCamp",P).onclick=()=>set(["gipfel","huette","pass","see","ort"]);
+     $("#fltOev",P).onchange=e=>{setOverlay("oev",e.target.checked);filterState();if(e.target.checked&&map.z<12)toast("ÖV-Haltestellen erscheinen ab Zoom 12",2500);};
      $("#fltClu",P).onchange=e=>{const v=viewPrefs();v.clu=e.target.checked;saveViewPrefs(v);refreshMarkers();};}};}
 
 /* ---------- Standort (ohne Aufzeichnung) ---------- */

@@ -217,9 +217,14 @@ function endPlan(){if(!planState)return;closeWpMenu();clearTemp();clearWpMarkers
 const snap=()=>planState.undo.push(planState.wps.map(w=>({lat:w.lat,lon:w.lon,mode:w.mode,pid:w.pid})));
 async function planClick(e){if(wpm){closeWpMenu();return;}const ps=planState;if(!ps||ps.busy>3)return;
   /* auf die Linie getippt → Zwischenpunkt einfügen */
-  if(!e.pid&&ps.wps.length>1&&e.x!=null){let best=null;for(let i=0;i<ps.segs.length;i++){const L=ps.segs[i]||[];for(let k=1;k<L.length;k++){const a=map.project(L[k-1][0],L[k-1][1]),b=map.project(L[k][0],L[k][1]);const d=segPx(e.x,e.y,a,b);if(d<12&&(!best||d<best.d))best={i,d};}}
+  if(!e.pid&&ps.wps.length>1&&e.x!=null){let best=null;for(let i=0;i<ps.segs.length;i++){const L=ps.segs[i]||[];for(let k=1;k<L.length;k++){const a=map.project(L[k-1][0],L[k-1][1]),b=map.project(L[k][0],L[k][1]);const d=segPx(e.x,e.y,a,b);if(d<(matchMedia("(pointer:coarse)").matches?24:12)&&(!best||d<best.d))best={i,d};}}
     if(best){snap();ps.wps.splice(best.i+1,0,{lat:e.lat,lon:e.lon,mode:ps.wps[best.i+1].mode});ps.segs.splice(best.i,1,null,null);await planRoute();refreshPlanPanel();return;}}
+  /* wie swisstopo: auf Touch-Geräten Punkte nur mit langem Drücken setzen – kurzes Antippen fügt nur auf der Linie ein */
+  if(!e.long&&!e.pid&&tapAdds()===false){const t=Date.now();if(t-(planClick._h||0)>6000){planClick._h=t;toast(ps.wps.length?"Lange drücken für den nächsten Punkt · auf die Linie tippen = Zwischenpunkt":"Lange auf die Karte drücken, um den Startpunkt zu setzen",2800);}return;}
+  if(e.long&&navigator.vibrate)try{navigator.vibrate(18);}catch(_){}
   snap();ps.wps.push({lat:e.lat,lon:e.lon,mode:ps.mode,pid:e.pid});await planRoute();refreshPlanPanel();}
+/* Punkte mit kurzem Antippen setzen? Am PC (Maus) ja, auf Touch-Geräten nur, wenn eingeschaltet */
+function tapAdds(){const v=ls("plantap");return v==="1"?true:v==="0"?false:!matchMedia("(pointer:coarse)").matches;}
 /* Alle Wegpunkt-Marker zentral führen: so bleiben nach Rückgängig/Abbruch keine losen Punkte auf der Karte */
 const wpMks=new Set();function clearWpMarkers(){for(const m of wpMks)map.removeMarker(m);wpMks.clear();if(planState)for(const w of planState.wps)w.mk=null;}
 function planMarkers(){const ps=planState;clearWpMarkers();
@@ -325,7 +330,10 @@ async function planRoute(){const ps=planState;if(!ps)return;ps.busy++;planMarker
     for(let i=1;i<n;i++){const a=ps.wps[i-1],b=ps.wps[i];const old=ps.segs[i-1];
       if(old&&old.length>1&&Math.abs(old[0][0]-a.lat)<1e-7&&Math.abs(old[old.length-1][0]-b.lat)<1e-7&&Math.abs(old[0][1]-a.lon)<1e-7&&Math.abs(old[old.length-1][1]-b.lon)<1e-7&&old._m===b.mode&&!old._fb){segs.push(old);continue;}
       let L;try{L=await routeSeg(a,b,b.mode,ps.art);}catch(e){fail++;L=[[a.lat,a.lon,null],[b.lat,b.lon,null]];L._fb=1;}if(L._via)via++;L._m=b.mode;segs.push(L);}
-    if(planState!==ps)return;ps.segs=segs;if(via&&!fail)toast("Keine Skiroute – Abschnitt folgt dem Weg",2500);
+    if(planState!==ps)return;ps.segs=segs;
+    /* Umweg: Weg mehr als 2.2× so lang wie die Luftlinie (und über 150 m) – meist fehlt der Pfad in den Kartendaten */
+    ps.detour=[];segs.forEach((L,i)=>{if(!L||L._m==="luft"||L._fb||L.length<3)return;const a=ps.wps[i],b=ps.wps[i+1],st=distM(a.lat,a.lon,b.lat,b.lon);let d=0;for(let k=1;k<L.length;k++)d+=distM(L[k-1][0],L[k-1][1],L[k][0],L[k][1]);if(st>150&&d>2.2*st)ps.detour.push({i,f:d/st});});
+    if(via&&!fail)toast("Keine Skiroute – Abschnitt folgt dem Weg",2500);
     if(fail)toast(navigator.onLine?(ARTS[ps.art].ski&&segs.some(x=>x._m==="ski"&&x._fb)?"Hier weder Skiroute noch Weg – Abschnitt als Luftlinie":"Für einen Abschnitt kein Weg gefunden – Luftlinie"):"Offline: Abschnitte als Luftlinie",3500);
     planStats();map.render();clearTimeout(ps.pt);ps.pt=setTimeout(()=>planProfile(),600);}
   finally{ps.busy--;}}
@@ -346,8 +354,14 @@ function drawPlan(c,m){const ps=planState;if(!ps)return;const col=ARTS[ps.art].c
 function refreshPlanPanel(){if(nav.length&&nav[nav.length-1].fn===planPanel)refreshPanel();else if(planState&&!nav.length)openPanel(planPanel,{half:true});}
 function planPanel(){const ps=planState;if(!ps)return {title:"Planen",html:`<div class="empty">Keine Planung offen</div>`};const t=tempoFor(ps.art);const fac=(S.settings.tempoFactor||{})[ps.art]||1;
   const est=ps.up!=null?estTime(ps.dist/1000,ps.up,ps.down,t):null;
-  return {title:ps.editId?"Route ändern":"Tour planen",icon:`<svg><use href="#i-flag"/></svg>`,half:true,html:`
-   <div class="chips" id="plArts" style="margin-bottom:4px">${Object.entries(ARTS).map(([k,a])=>`<button class="chip${ps.art===k?" on":""}" data-art="${k}">${a.n}</button>`).join("")}</div>
+  const dt=(ps.detour||[])[0];
+  const stt=ps.wps.length>1?`${fmtKm(ps.dist||0)} · ↑${ps.up!=null?fmtN(ps.up):"…"} · ${est!=null?fmtDur(est):"…"}`:"";
+  return {title:stt&&innerWidth<900?stt:ps.editId?"Route ändern":"Tour planen",icon:`<svg><use href="#i-flag"/></svg>`,half:true,planning:true,html:`
+   <div class="plmini">${!ps.wps.length&&innerWidth<900?`<div class="chips" id="plArts" style="margin:0">${Object.entries(ARTS).map(([k,a])=>`<button class="chip sm${ps.art===k?" on":""}" data-art="${k}">${a.n}</button>`).join("")}</div>`:`<button class="chip sm on" id="plArtM">${ARTS[ps.art].n} ▾</button>`}${artModes(ps.art).length>1?artModes(ps.art).map(m=>`<button class="chip sm${ps.mode===m?" on":""}" data-pm="${m}">${MODE_N[m]}</button>`).join(""):""}
+     <span class="plst">${ps.wps.length<2?`<span class="muted">${tapAdds()?(ps.wps.length?"nächsten Punkt antippen":"Startpunkt antippen"):(ps.wps.length?"lange drücken für den nächsten Punkt":"lange auf die Karte drücken für den Start")}</span>`:`<b>${fmtKm(ps.dist||0)}</b> · ↑${ps.up!=null?fmtN(ps.up):"…"} · ↓${ps.down!=null?fmtN(ps.down):"…"} · <b>${est!=null?fmtDur(est):"…"}</b>`}</span></div>
+   ${dt?`<div class="note warn pldt">Grosser Umweg zum Punkt ${dt.i+1} (${fmtN(dt.f,1)}× Luftlinie) – vermutlich fehlt der Pfad in den Kartendaten. <button class="lnk" data-dt="${dt.i}">Dieses Stück als Luftlinie</button></div>`:""}
+   <div class="plmore">
+   <div class="chips"${ps.wps.length||innerWidth>=900?' id="plArts"':""} style="margin-bottom:4px">${Object.entries(ARTS).map(([k,a])=>`<button class="chip${ps.art===k?" on":""}" data-art="${k}">${a.n}</button>`).join("")}</div>
    ${artModes(ps.art).length>1?`<div class="row" style="margin-bottom:10px;gap:6px;flex-wrap:wrap"><span class="muted small">Linie:</span>${artModes(ps.art).map(m=>`<button class="chip sm${ps.mode===m?" on":""}" data-pm="${m}">${MODE_N[m]}</button>`).join("")}</div>`:""}
    ${ps.wps.length<2?`<div class="note">Zuerst oben die Art wählen, dann die Punkte der Reihe nach auf der Karte antippen. Die Linie folgt ${ARTS[ps.art].ski?"den Skirouten von swisstopo (wo keine verläuft: Strassen und Wegen, sonst Luftlinie)":ARTS[ps.art].prof?"den Wegen (Umschalten auf «Luftlinie» für Abschnitte abseits der Wege)":"als Luftlinie"}.<br>Punkte ziehen = verschieben · lange drücken = entfernen · auf die Linie tippen = Zwischenpunkt.</div>`:""}
    <div class="kv"><div><b>${fmtKm(ps.dist||0)}</b><small>Distanz</small></div><div><b>${ps.up!=null?fmtN(ps.up)+" m":"…"}</b><small>Aufstieg</small></div><div><b>${ps.down!=null?fmtN(ps.down)+" m":"…"}</b><small>Abstieg</small></div><div><b>${est!=null?fmtDur(est):"…"}</b><small>Zeit (dein Tempo)</small></div></div>
@@ -358,11 +372,14 @@ function planPanel(){const ps=planState;if(!ps)return {title:"Planen",html:`<div
    <div class="card"><div class="crit"><span>Tempo ${(fac*100).toFixed(0)} %<br><small class="muted">${fmtN(t.vf,1)} km/h · ↑${fmtN(t.vu)} · ↓${fmtN(t.vd)} Hm/h</small></span><input type="range" id="plF" min="60" max="150" step="5" value="${Math.round(fac*100)}" style="flex:1;max-width:180px"></div></div>
    <div class="btns"><button class="btn" id="plG"${ps.wps.length<2?" disabled":""}><svg><use href="#i-down"/></svg>GPX</button>
     <button class="btn" id="plRev"${ps.wps.length<2?" disabled":""}>Umkehren</button><button class="btn" id="plZ"${ps.wps.length<2?" disabled":""}>Zurück zum Start</button></div>
-`,foot:`<button class="btn" id="plU2"${ps.undo.length?"":" disabled"} title="Rückgängig (Ctrl+Z)"><svg><use href="#i-undo"/></svg>Rückgängig</button><button class="btn pri" id="plS"${ps.wps.length<2?" disabled":""}><svg><use href="#i-check"/></svg>${ps.editId?"Speichern":"Als Idee speichern"}</button><button class="btn" id="plQ"><svg><use href="#i-close"/></svg>${ps.editId?"Verwerfen":"Beenden"}</button>`,onClose:planQuit,
+   <p class="muted small">${tapAdds()?"Karte antippen":"Lange drücken"}: neuer Punkt · Punkt antippen: entfernen oder Linie für dieses Stück wählen · Punkt ziehen: verschieben · auf die Linie tippen: Zwischenpunkt einfügen.</p>
+   <label class="tg"><span>Punkte mit kurzem Antippen setzen<br><small class="muted">statt lange drücken (wie swisstopo)</small></span><span class="sw2"><input type="checkbox" id="plTap"${tapAdds()?" checked":""}><i></i></span></label></div>
+`,foot:`<button class="btn" id="plU2"${ps.undo.length?"":" disabled"} title="Rückgängig (Ctrl+Z)"><svg><use href="#i-undo"/></svg>Rückgängig</button><button class="btn pri" id="plS"${ps.wps.length<2?" disabled":""}><svg><use href="#i-check"/></svg>Speichern</button><button class="btn" id="plQ"><svg><use href="#i-close"/></svg>${ps.editId?"Verwerfen":"Beenden"}</button>`,onClose:planQuit,
    after(P){if(ps.prof&&ps.prof.length>1){const si=slopeInfo(ps.prof);bindSteep(P,ps.prof,si);bindCheckCard(P,planCheckKey(),async()=>({prof:ps.prof,line:ps.segs.flatMap(L=>L?L.map(p=>[p[0],p[1]]):[]),winter:!!ARTS[ps.art].ski}));drawProfile($("#plProf",P),ps.prof,{info:$("#plProfI",P),slope:si,terrain:(checkMem.get(planCheckKey())||{}).steep});}bindDiff(P);
      $$("[data-art]",P).forEach(b=>b.onclick=()=>{if(b.dataset.art!==ps.art)setPlanArt(b.dataset.art);});
      $$("[data-pm]",P).forEach(b=>b.onclick=()=>{ps.mode=b.dataset.pm;refreshPanel();toast(`Neue Punkte: ${MODE_N[ps.mode]}`,1500);});
-     $("#plQ",P).onclick=planQuit;
+     $("#plQ",P).onclick=planQuit;$("#plTap",P).onchange=e=>{ls("plantap",e.target.checked?"1":"0");refreshPanel();};if($("#plArtM",P))$("#plArtM",P).onclick=()=>sheetFull(true);
+     $$("[data-dt]",P).forEach(b=>b.onclick=async()=>{const i=+b.dataset.dt;snap();ps.wps[i+1].mode="luft";ps.segs[i]=null;await planRoute();refreshPlanPanel();});
      $("#plF",P).onchange=async e=>{S.settings.tempoFactor=Object.assign({},S.settings.tempoFactor||{});S.settings.tempoFactor[ps.art]=+e.target.value/100;await saveSettings();refreshPanel();};
      $("#plRev",P).onclick=async()=>{snap();ps.wps.reverse();ps.segs=[];await planRoute();refreshPanel();};
      $("#plZ",P).onclick=async()=>{snap();const a=ps.wps[0];ps.wps.push({lat:a.lat,lon:a.lon,mode:ps.mode});await planRoute();refreshPanel();};
