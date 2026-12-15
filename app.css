@@ -240,3 +240,4 @@ button.q.gb{width:100%;background:none;border:0;text-align:left;font:inherit;col
 body.planning #sheet:not(.half) .plmini{display:none}
 @media(min-width:900px){.plmini{display:none}}
 @media(max-width:899px){body.planning #sheet .pfoot{gap:6px}body.planning #sheet .pfoot .btn{font-size:14px;flex:1 1 0;min-width:0;justify-content:center;white-space:nowrap}body.planning #sheet .pfoot .btn svg{width:17px;height:17px}}
+.plmini .plst{flex:0 1 auto;margin:0 0 0 4px;font-size:13px}.note.pldt{padding:5px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

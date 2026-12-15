@@ -1,4 +1,4 @@
-BoschorMap – v12.1 (privates Projekt)
+BoschorMap – v12.2 (privates Projekt)
 ==========================================
 
 Inhalt des Ordners
@@ -52,6 +52,9 @@ Inhalt des Ordners
   Karten: © swisstopo, BAFU, ASTRA (geo.admin.ch) · Höhen und Namen: © swisstopo
   Lawinenbulletin: WSL-Institut für Schnee- und Lawinenforschung SLF, www.slf.ch (CC BY 4.0)
   Wetter: Quelle: MeteoSchweiz · Wegführung beim Planen: BRouter, Daten © OpenStreetMap-Mitwirkende
+
+NEU IN v12.2
+- Planen auf dem Handy: Distanz, Aufstieg und Zeit nur noch in der Titelzeile; in der Leiste daneben nur der Abstieg. Umweg-Hinweis einzeilig («Umweg zu Punkt 4 · als Luftlinie?»).
 
 NEU IN v12.1
 - Planen: die Linie ist halbtransparent (ohne weissen Rand) – der Weg darunter mit seiner Markierung (gelb, weiss-rot-weiss, weiss-blau-weiss) bleibt sichtbar. Gespeicherte Touren bleiben kräftig.
